@@ -38,7 +38,11 @@ describe("changeFromLow52w — 52주 저점 대비", () => {
 
 describe("카탈로그 게이트 — fromLow52w", () => {
   it("하이일드 등급별 · CCC−BB에 붙어 있고 게이트를 통과한다", () => {
-    for (const k of ["hy_bb", "hy_b", "hy_ccc", "hy_ccc_bb"]) expect(findIndicator(k)?.fromLow52w).toBe(true);
+    for (const k of ["hy_bb", "hy_b", "hy_ccc", "hy_ccc_bb"]) {
+      expect(findIndicator(k)?.fromLow52w).toBe(true);
+      // ⚠ 신용·자금 묶음이어야 공개 화면(/macro/credit)에 그려진다 — 금리 묶음 카드는 /macro/rates 전용 화면에 가려 자리가 없다.
+      expect(findIndicator(k)?.group).toBe("credit");
+    }
     expect(validateSectors(MACRO_SECTORS)).toEqual([]);
   });
 
