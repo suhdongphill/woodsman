@@ -187,6 +187,11 @@ export type MacroIndicator = {
    * ⚠ 월간 **지수** 원값 + `transform: "yoy"`인 지표만 — 이미 %인 계열에 걸면 틀린 숫자가 된다(`validateSectors`가 막는다).
    */
   annualized?: boolean;
+  /**
+   * ⭐ 카드에 「52주 저점 대비 +NNbp」 한 줄을 더 보인다(2026-11-29 · `series.ts` `changeFromLow52w`).
+   * ⚠ `%p` 단위(가산금리) · 일간 지표만 — bp 환산이 `%p` × 100이라 다른 단위에 걸면 틀린 숫자가 된다(`validateSectors`가 막는다).
+   */
+  fromLow52w?: boolean;
   /** 값 뒤에 붙는 단위 */
   unit: string;
   decimals: number;

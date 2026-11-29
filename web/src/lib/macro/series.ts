@@ -199,6 +199,32 @@ export function shortObsDate(asOf: string | undefined, freq: string, today: stri
  *   이웃 달로 대신하지 않고 undefined — 지어내지 않는다.
  * ⚠ 이미 %인 계열(절사평균·끈적한 물가)에 쓰면 틀린 숫자가 된다 — 카탈로그 게이트가 `transform: "yoy"`인 지표만 허용한다.
  */
+/**
+ * ⭐ 52주 저점 대비 변화(2026-11-29 · 신용 스트레스 요청 ①) — 「바닥에서 얼마나 벌어졌나」.
+ *   가산금리는 수준보다 **최근 저점에서 얼마나 올라왔나**가 경색의 첫 신호다(요청서 `docs/요청_신용스트레스_크립토유동성.md`).
+ *   입력은 **표시 단위**(변환 뒤) 점 · 날짜 오름차순. 창 = 마지막 관측일 포함 직전 364일.
+ * ⚠ 이력이 52주를 못 채우면 undefined — 반년치 최저를 「52주 저점」이라 부르지 않는다.
+ *   첫 관측이 창 시작에서 `slackDays`(주말·휴장) 안에 있어야 채운 것으로 본다.
+ * ⚠ 단위 그대로 뺀다. bp로 읽는 것은 화면(`%p` × 100)의 몫이고, 카탈로그 게이트가 `%p` 지표에만 붙게 막는다.
+ */
+export function changeFromLow52w(
+  points: SeriesPoint[],
+  slackDays = 7,
+): { low: number; lowDate: string; change: number; asOf: string } | undefined {
+  const last = latestPoint(points);
+  if (!last) return undefined;
+  const day = (d: string) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
+  const start = day(last.date) - 364;
+  if (points.length === 0 || day(points[0].date) > start + slackDays) return undefined;
+  let low: SeriesPoint | undefined;
+  for (const p of points) {
+    if (day(p.date) < start || p.date > last.date) continue;
+    if (!low || p.value < low.value) low = p;
+  }
+  if (!low) return undefined;
+  return { low: low.value, lowDate: low.date, change: last.value - low.value, asOf: last.date };
+}
+
 export function annualizedChange(
   raw: SeriesPoint[],
   months: 3 | 6,

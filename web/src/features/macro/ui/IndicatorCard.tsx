@@ -105,6 +105,21 @@ export function IndicatorCard({ view }: { view: IndicatorView }) {
         </p>
       )}
 
+      {/*
+        ⭐ 52주 저점 대비(2026-11-29 · 신용 스트레스 요청 ①) — 가산금리는 수준보다 「바닥에서 얼마나 벌어졌나」가 먼저 읽힌다.
+        bp = %p × 100 (`fromLow52w`는 %p 지표에만 붙는다 — `validateSectors`).
+      */}
+      {view.fromLow52w && (
+        <p className="mt-1.5 text-[12px] tabular-nums text-gray-400">
+          52주 저점 {formatIndicatorValue(indicator, view.fromLow52w.low)}
+          <span className="text-gray-500"> ({view.fromLow52w.lowDate})</span> 대비{" "}
+          <strong className="text-gray-300">
+            {view.fromLow52w.change >= 0 ? "+" : "−"}
+            {Math.round(Math.abs(view.fromLow52w.change) * 100)}bp
+          </strong>
+        </p>
+      )}
+
       {indicator.stateDependency && <StateDependencyNote text={indicator.stateDependency} />}
 
       {indicator.signal && (

@@ -148,6 +148,10 @@ export function validateSectors(sectors: MacroSector[] = MACRO_SECTORS): string[
       if (i.annualized && (i.transform !== "yoy" || i.freq !== "m" || i.source === "DERIVED" || i.source === "MANUAL")) {
         problems.push(`${i.key}: 연율(annualized)은 월간 지수(transform yoy · freq m · 자동 수집)에만 붙인다`);
       }
+      // ⚠ 52주 저점 대비는 bp(= %p × 100)로 적는다 — %p가 아닌 지표에 걸면 100배가 조용히 어긋난다.
+      if (i.fromLow52w && (i.unit !== "%p" || i.freq !== "d")) {
+        problems.push(`${i.key}: 52주 저점 대비(fromLow52w)는 %p 단위 일간 지표에만 붙인다`);
+      }
       if (!/^https:\/\//.test(i.url)) problems.push(`${i.key}: 출처 링크가 없다`);
       if (!i.what || !i.why || !i.read) problems.push(`${i.key}: 초보자 설명(3줄)이 비었다`);
 
