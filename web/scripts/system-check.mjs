@@ -116,6 +116,26 @@ try {
     else ok("ISM", `마지막 ${latest} · 다음 발표는 다음 달 첫 영업일`);
   }
 
+  /**
+   * ⭐ FOMC 일정 잔량(2026-12-16 운영자 요청). 금리 방향(선물 내재)은 `MacroEvent`의 **오늘 이후** FOMC 결정일을 읽는다
+   *   (`features/calendar/repository.ts` `loadFomcDecisionDates`와 같은 조건). 일정은 수기 입력이라, 12/9 회의 뒤 남은 일정이
+   *   0이 되어 12/10부터 계산이 멈췄는데 아무 데도 안 떴다(CHANGELOG 12/16).
+   *   FOMC_MIN_AHEAD = 2: 회의는 대략 6주 간격이라 2회 남으면 석 달쯤 여유다 — 연준이 다음 해 일정을 내는 시점(보통 여름)과
+   *   마지막 회의(12월·2027년부터 11월) 사이에 경고가 뜬다. 1월물 시세가 들어오는 12월 전에 다음 해 1월 회의가 있어야 한다.
+   *   ⚠ `LIKE '%FOMC%'` 대신 `instr` — Windows 셸이 `%…%`를 환경변수로 읽을 수 있다.
+   */
+  {
+    const FOMC_MIN_AHEAD = 2;
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const [fomc] = d1(
+      `SELECT COUNT(*) n, MIN(substr(at,1,10)) next, MAX(substr(at,1,10)) last FROM MacroEvent WHERE kind='CENTRAL_BANK' AND instr(title,'FOMC') > 0 AND at >= '${todayUtc}T00:00:00.000Z'`,
+    );
+    const f = fomc[0] ?? { n: 0 };
+    if (!f.n) warn("FOMC 일정", "오늘 이후 FOMC 일정이 0건 — 금리 방향(선물 내재)이 「FOMC 일정을 읽지 못해」로 멈춘다 · 연준 캘린더 원문 대조 뒤 /admin/calendar 입력");
+    else if (f.n < FOMC_MIN_AHEAD) warn("FOMC 일정", `남은 FOMC 일정 ${f.n}건(다음 ${f.next} · 마지막 ${f.last}) — 다음 해 일정을 넣을 때 · 연준 캘린더 원문 대조`);
+    else ok("FOMC 일정", `남은 ${f.n}건 · 다음 ${f.next} · 마지막 ${f.last}`);
+  }
+
   // 볼트와 대조
   const leadersFile = `${VAULT}/_data/leaders.json`;
   if (existsSync(leadersFile)) {
