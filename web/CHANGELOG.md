@@ -33,6 +33,11 @@
 - 화면 글꼴은 그대로 Noto Sans KR이다(굵기·줄 높이 변화 없음). 운영 HTML에 `/fonts/noto-sans-kr-latin-…woff2` preload가 있고, 한글 조각은 `/_next/static/media/`에서 내려온다. 티스토리 클릭: 영향이 없어야 한다.
 - 차이 하나: preload가 HTTP `Link` 헤더에서 HTML `<link>`로 바뀐다. 라틴 조각은 `public/` 경로라 영구 캐시가 아니라 재검증(ETag)이다(25KB · 한 요청).
 
+### 배포 · 확인
+- 5aa55ca · Deploy 성공 2026-12-16T13:45:59Z(첫 시도 · 폰트 단계 통과). 기록: /admin/releases rel_20261216_font_bundle
+- 운영: HTML에 `<link rel="preload" href="/fonts/noto-sans-kr-latin-…woff2" as="font" crossorigin>`가 있다. 라틴 조각은 200 `font/woff2` 25,804B이고, CSS에 @font-face 125개가 있으며, 조각 표본 3개는 200 `font/woff2`다. 캐시 헤더는 다른 정적 파일과 같은 `public, max-age=0, must-revalidate`(Workers 기본 · 전과 같다).
+- 브라우저(운영 홈): body 글꼴 `"Noto Sans KR", "Noto Sans KR Fallback", …`, `document.fonts.check` 400·700 모두 true, 로드된 face 21개, woff2 요청 20건 모두 200, 구글(gstatic·googleapis) 요청 0건. 화면 캡처에서 제목 굵기·한글 글꼴이 전과 같다. **가설 ②③대로.** ①은 다음 배포들에서 본다.
+
 ---
 
 ## 2026-12-16 (2) — 금리 방향: 근월물에 회의가 없는 달도 익월물에서 다음 회의를
