@@ -132,12 +132,12 @@ async function fetchYahoo(symbol: string, full: boolean, daily: boolean): Promis
  * ⚠ 심볼의 달과 이름표가 어긋나면 **저장하지 않는다** — Yahoo가 심볼 규칙을 바꾼 것이다(멈추는 편이 틀린 값보다 낫다).
  * ⚠ 만기가 지난 계약은 Yahoo에 없다 — 그래서 `full`(처음 받기)이어도 과거 전체를 다시 만들 수는 없다. 받을 수 있는 달만 받는다.
  */
-async function fetchFrontContract(symbol: string, full: boolean): Promise<SeriesPoint[]> {
+async function fetchFrontContract(symbol: string, full: boolean, offset = 1): Promise<SeriesPoint[]> {
   const root = symbol.replace(/=F$/, "");
   const today = new Date().toISOString().slice(0, 10);
   const out: SeriesPoint[] = [];
 
-  for (const month of contractMonthsToFetch(today)) {
+  for (const month of contractMonthsToFetch(today, offset)) {
     const contractSymbol = cmeContractSymbol(root, month);
     const json = await fetchYahooJson(contractSymbol, full, true);
     const shortName = parseYahooShortName(json);
@@ -146,11 +146,11 @@ async function fetchFrontContract(symbol: string, full: boolean): Promise<Series
         `${contractSymbol}의 이름표 "${shortName}"가 ${month} 계약을 말하지 않습니다 — 심볼 규칙이 바뀐 듯하니 값을 저장하지 않았습니다.`,
       );
     }
-    out.push(...pointsForContract(parseYahooChart(json), month));
+    out.push(...pointsForContract(parseYahooChart(json), month, offset));
   }
 
   if (out.length === 0) {
-    throw new Error(`${root} 근월물 — 받은 계약(${contractMonthsToFetch(today).join(", ")})에 불변식에 맞는 시세가 없습니다`);
+    throw new Error(`${root} 근월물 — 받은 계약(${contractMonthsToFetch(today, offset).join(", ")})에 불변식에 맞는 시세가 없습니다`);
   }
   // 두 계약에서 받으면 날짜가 겹칠 수 없다(불변식이 날짜로 계약을 가른다) — 그래도 정렬은 믿지 않고 한다.
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -247,7 +247,7 @@ async function fetchIndicator(
     return fetchFred(indicator.sourceId, hasHistory ? daysAgo(refreshDays(indicator.freq)) : HISTORY_START);
   }
   if (indicator.source === "YAHOO") {
-    if (indicator.frontContract) return fetchFrontContract(indicator.sourceId, !hasHistory);
+    if (indicator.frontContract) return fetchFrontContract(indicator.sourceId, !hasHistory, indicator.contractOffset ?? 1);
     return fetchYahoo(indicator.sourceId, !hasHistory, indicator.freq === "d");
   }
   if (indicator.source === "NAVER") {

@@ -30,7 +30,8 @@ import { judgeSignal, summarizeRecession, type RecessionSummary, type SignalStat
 import { estimateFedHike, lastMeetingDecision, type FedHikeResult } from "@/lib/macro/fedhike";
 import {
   fedFuturesGap,
-  impliedFromFutures,
+  impliedWithNext,
+  monthsAfter,
   type FedFuturesGap,
   nextMonthOf,
   type FedFuturesResult,
@@ -334,7 +335,13 @@ export async function loadMacroOverview(): Promise<MacroOverview> {
           quoteDate: zq.asOf,
         }
       : undefined;
-  const fedFutures = futuresInput ? impliedFromFutures(futuresInput) : undefined;
+  /** ⭐ 익월물(2026-12-16) — 근월물 안 회의가 월말일 때 받친다. 계약월은 저장 불변식 「시세일 + 2달」로 되짚는다. */
+  const zqNext = views.get("zq_next");
+  const nextInput =
+    zqNext?.value !== undefined && zqNext.asOf
+      ? { impliedAvg: zqNext.value, contractMonth: monthsAfter(zqNext.asOf, 2), quoteDate: zqNext.asOf }
+      : undefined;
+  const fedFutures = futuresInput ? impliedWithNext(futuresInput, nextInput) : undefined;
   /** ⚠ 못 낸 이유를 함께 넘긴다 — 「없음」과 「못 읽음」이 같은 화면이 되지 않게(2026-10-31). */
   const fedFuturesGapInfo = fedFutures ? undefined : fedFuturesGap(futuresInput ?? { meetings: fomc });
 

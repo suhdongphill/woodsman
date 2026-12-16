@@ -9,6 +9,8 @@ import {
   fedFuturesGap,
   fedFuturesSentence,
   impliedFromFutures,
+  impliedWithNext,
+  monthsAfter,
   monthPrefix,
   resolveFrontContract,
 } from "./fedfutures";
@@ -316,5 +318,68 @@ describe("명시 계약 심볼 (2026-09-27 — ZQ=F가 여러 계약을 이어 �
     expect(labelMatchesMonth("30 Day Federal Funds Futures,No", "2026-10")).toBe(false);
     // 6월·7월은 둘 다 Ju — 심볼이 달을 정하므로 이름표는 모순만 없으면 된다
     expect(labelMatchesMonth("30 Day Federal Funds Futures,Ju", "2026-07")).toBe(true);
+  });
+});
+
+/**
+ * ⭐ 익월물로 받치기(2026-12-16). 숫자는 **실측**이다 — 12/16 Yahoo 종가 1월물 `ZQF27.CBT` 95.830 · 2월물 `ZQG27.CBT` 95.655,
+ *   운영 DFF 4.14%, 캘린더 2027-01-27 회의(연준 FOMC 캘린더 원문). 근월물 계산은 12%, 익월물은 82%였다.
+ */
+describe("impliedWithNext — 월말 회의는 익월물로", () => {
+  const MEETINGS_2027 = ["2026-12-09", "2027-01-27", "2027-03-17"];
+  const front = { impliedAvg: 100 - 95.83, contractMonth: "2027-01", currentRate: 4.14, meetings: MEETINGS_2027, quoteDate: "2026-12-16" };
+  const next = { impliedAvg: 100 - 95.655, contractMonth: "2027-02", quoteDate: "2026-12-16" };
+
+  it("월 계산 — n달 뒤", () => {
+    expect(monthsAfter("2026-12-16", 1)).toBe("2027-01");
+    expect(monthsAfter("2026-12-16", 2)).toBe("2027-02");
+    expect(monthsAfter("2026-11-30", 2)).toBe("2027-01");
+    expect(monthsAfter("2027-01", 1)).toBe("2027-02");
+    expect(contractMonthsToFetch("2026-12-16", 2)).toEqual(["2027-02"]);
+    expect(pointsForContract([{ date: "2026-11-30" }, { date: "2026-12-16" }], "2027-02", 2).map((p) => p.date)).toEqual(["2026-12-16"]);
+  });
+
+  it("근월물만으로는 회의를 「변화 없음」으로 둔다(뒤 4일 < 5) — 12%", () => {
+    const r = impliedFromFutures(front)!;
+    expect(r.solved).toBeUndefined();
+    expect(r.assumedFlat).toEqual(["2027-01-27"]);
+    expect(Math.round(r.hikeShare * 100)).toBe(12);
+  });
+
+  it("⭐ 익월물이 있으면 그 회의가 온전히 반영된 2월물로 — 82%", () => {
+    const r = impliedWithNext(front, next)!;
+    expect(r.contractMonth).toBe("2027-02");
+    expect(r.singleMeeting).toBe(true);
+    expect(r.meeting).toBe("2027-01-27");
+    expect(r.assumedFlat).toEqual([]);
+    expect(r.fromNext).toEqual({ frontMonth: "2027-01", daysAfter: 4 });
+    expect(Math.round(r.hikeShare * 100)).toBe(82);
+    expect(fedFuturesSentence(r)).toContain("2027-02물로 계산");
+  });
+
+  it("⚠ 시세일이 다르면 섞지 않는다 — 근월물 결과 그대로", () => {
+    const r = impliedWithNext(front, { ...next, quoteDate: "2026-12-15" })!;
+    expect(r.contractMonth).toBe("2027-01");
+    expect(r.fromNext).toBeUndefined();
+  });
+
+  it("⚠ 익월물 계약월이 근월물 다음 달이 아니면 쓰지 않는다", () => {
+    expect(impliedWithNext(front, { ...next, contractMonth: "2027-03" })!.fromNext).toBeUndefined();
+  });
+
+  it("⚠ 익월물 안에도 회의가 있으면 쓰지 않는다", () => {
+    const r = impliedWithNext({ ...front, meetings: [...MEETINGS_2027, "2027-02-10"] }, next)!;
+    expect(r.fromNext).toBeUndefined();
+    expect(r.contractMonth).toBe("2027-01");
+  });
+
+  it("근월물로 풀 수 있으면(뒤 날수 ≥ 5) 익월물을 쓰지 않는다", () => {
+    const r = impliedWithNext({ ...front, meetings: ["2027-01-20"] }, next)!;
+    expect(r.solved?.meeting).toBe("2027-01-20");
+    expect(r.fromNext).toBeUndefined();
+  });
+
+  it("익월물이 없으면 근월물 결과(가정 포함) 그대로", () => {
+    expect(impliedWithNext(front)!.assumedFlat).toEqual(["2027-01-27"]);
   });
 });

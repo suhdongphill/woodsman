@@ -305,6 +305,12 @@ function RateCard({ rates }: { rates: RateDirection }) {
               />
             )}
           </p>
+          {/* ⭐ 2026-12-16 — 월말 회의는 근월물로 풀면 잡음이 커서 익월물로 계산했다(`impliedWithNext`) */}
+          {f.fromNext && (
+            <p className="mt-1 text-[10.5px] text-ink-3">
+              {f.fromNext.frontMonth}물은 회의 뒤가 {f.fromNext.daysAfter}일뿐이라, 회의가 온전히 반영된 {f.contractMonth}물로 계산
+            </p>
+          )}
           {f.assumedFlat.length > 0 && (
             <p className="mt-1 text-[10.5px] text-ink-3">
               ⚠ 계약월 안의 회의({f.assumedFlat.join(", ")})는 「변화 없음」으로 가정 — 날수의 {(f.assumedWeight * 100).toFixed(0)}%

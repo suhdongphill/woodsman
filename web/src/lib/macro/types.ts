@@ -216,6 +216,11 @@ export type MacroIndicator = {
    *   (`features/macro/ingest.ts`). 읽는 쪽은 그 불변식을 전제로 계약월을 안다.
    */
   frontContract?: boolean;
+  /**
+   * 근월물 선물의 **몇 달 뒤 계약**을 받나(기본 1 = 「시세일의 다음 달」).
+   * ⭐ 2026-12-16: 익월물(`zq_next`)은 2 — 「계약월 = 시세일 + 2달」이 저장 불변식이다. 읽는 쪽도 같은 값으로 계약월을 되짚는다.
+   */
+  contractOffset?: number;
   /** 홈 요약에 올리는 대표 지표 */
   headline?: boolean;
   order: number;

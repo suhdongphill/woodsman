@@ -359,6 +359,32 @@ export const sector: MacroSector = {
       order: 12,
     },
     {
+      /**
+       * ⚠ DB 키. ⭐ 2026-12-16 추가 — 근월물 안 회의가 월말이라(뒤 날수 < 5) 풀 수 없을 때, 그 회의가 온전히 반영된
+       *   이 계약으로 회의 몫을 낸다(`lib/macro/fedfutures.ts` `impliedWithNext`). 12/16 실측: 1월물로 12% · 이 계약(2월물)으로 82%.
+       * ⚠ 저장 불변식: **계약월 = 시세일 + 2달**(`contractOffset: 2`). 읽는 쪽도 같은 값으로 계약월을 되짚는다.
+       */
+      key: "zq_next",
+      name: "선물 내재 정책금리 (익월물)",
+      group: "rates",
+      source: "YAHOO",
+      sourceId: "ZQ=F",
+      transform: "price100",
+      frontContract: true,
+      contractOffset: 2,
+      layer: "L0",
+      type: "level",
+      freq: "d",
+      unit: "%",
+      decimals: 3,
+      url: "https://finance.yahoo.com/quote/ZQ%3DF/",
+      sourceLabel: "Yahoo · 30일 연방기금 선물 다다음 달 계약(ZQ○○.CBT) · 금리 환산은 우리 계산",
+      what: "연방기금 선물 가운데 **근월물 다음 계약**이 말하는 그 계약월의 평균 실효금리 기대치입니다(100 − 가격).",
+      why: "다음 FOMC 회의가 근월물 계약월의 마지막 며칠에 붙으면, 근월물 가격에는 그 회의 결과가 며칠치만 섞여 회의 기대를 읽기 어렵습니다. 그 회의가 처음부터 반영된 이 계약이 회의 뒤 금리를 더 곧게 말합니다.",
+      read: "근월물과 함께 보세요. 현재 실효금리보다 높으면 다음 회의(들)에서 인상 쪽, 낮으면 인하 쪽에 무게를 둔 것입니다. ⚠ CME 페드워치가 아니라 같은 원재료로 우리가 계산한 값입니다. ⚠ 달이 바뀌면 다른 계약이라 월말마다 선이 끊깁니다.",
+      order: 12.5,
+    },
+    {
       key: "vvix",
       name: "VVIX (VIX의 변동성)",
       group: "rates",

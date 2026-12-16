@@ -32,8 +32,8 @@
  * 카드가 그 회의를 「변화 없음」으로 둬서(날수의 71%) 다음 회의의 몫을 말하지 못했다
  * (CHANGELOG 2026-10-26 확인 절).
  * ⚠ 월말 회의(회의 뒤 날수 < `MIN_TAIL_DAYS`)는 풀지 않는다 — 분모가 작아 가격 잡음이
- *   몇 배로 불어난다. 볼트는 그때 익월 계약을 쓰지만 사이트는 계약을 하나만 저장하므로
- *   예전처럼 「변화 없음」 가정과 그 비중을 보인다.
+ *   몇 배로 불어난다. ⭐ 2026-12-16부터는 볼트처럼 **익월 계약**(`zq_next`)으로 받친다(`impliedWithNext`).
+ *   익월물이 없거나 쓸 수 없을 때만 예전처럼 「변화 없음」 가정과 그 비중을 보인다.
  * - **확률이라고 단정하지 않는다.** `hikeShare`는 "인상 한 번(25bp)을 1로 봤을 때의 비중"이다.
  *   실제 확률분포는 0.25 단위 여러 갈래에 걸쳐 있고, 그 갈래를 계약 하나로 못 가른다.
  */
@@ -76,13 +76,18 @@ export function monthPrefix(month: number): string {
  *   되짚으므로 **여기 하나만 고치면 양쪽이 같이 움직인다.**
  */
 export function nextMonthOf(date: string): ContractMonth {
+  return monthsAfter(date, 1);
+}
+
+/**
+ * 그 날짜(또는 계약월)의 **n달 뒤** 계약월. `2026-12-20`, 2 → `2027-02`.
+ * ⭐ 2026-12-16: 익월물(`zq_next`)의 저장 불변식 「계약월 = 시세일 + 2달」에 쓴다. `nextMonthOf`는 n = 1이다.
+ */
+export function monthsAfter(date: string, n: number): ContractMonth {
   const m = /^(\d{4})-(\d{2})/.exec(date);
   if (!m) throw new Error(`날짜 형식이 아닙니다: ${date}`);
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  return month === 12
-    ? `${year + 1}-01`
-    : `${year}-${String(month + 1).padStart(2, "0")}`;
+  const idx = Number(m[1]) * 12 + (Number(m[2]) - 1) + n;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
 export type FrontContract = {
@@ -155,19 +160,19 @@ export function cmeContractSymbol(root: string, month: ContractMonth, exchange =
  * 받을 계약월 — 오늘 기준 다음 달, 그리고 **열흘 전 기준 다음 달**(달이 막 바뀐 날 06:00에는 마지막 시세가 아직 지난달이다).
  * 오름차순 · 중복 없음.
  */
-export function contractMonthsToFetch(today: string): ContractMonth[] {
+export function contractMonthsToFetch(today: string, offset = 1): ContractMonth[] {
   const d = new Date(`${today}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) throw new Error(`날짜 형식이 아닙니다: ${today}`);
   const earlier = new Date(d.getTime() - 10 * 86_400_000).toISOString().slice(0, 10);
-  return [...new Set([nextMonthOf(earlier), nextMonthOf(today)])].sort();
+  return [...new Set([monthsAfter(earlier, offset), monthsAfter(today, offset)])].sort();
 }
 
 /**
  * 한 계약의 시세 가운데 **「시세일의 다음 달 = 이 계약」인 날**만 남긴다 — 저장 불변식(`nextMonthOf`)을 지키는 자리.
  * 예: 10월물(`2026-10`)의 시세 중 9월 날짜만.
  */
-export function pointsForContract<T extends { date: string }>(points: T[], month: ContractMonth): T[] {
-  return points.filter((p) => nextMonthOf(p.date) === month);
+export function pointsForContract<T extends { date: string }>(points: T[], month: ContractMonth, offset = 1): T[] {
+  return points.filter((p) => monthsAfter(p.date, offset) === month);
 }
 
 /** 명시 심볼의 이름표가 그 달을 말하는가(두 글자). ⚠ 심볼과 이름표가 어긋나면 받은 것을 믿지 않는다. */
@@ -257,6 +262,11 @@ export type FedFuturesResult = {
   singleMeeting: boolean;
   /** `singleMeeting`일 때 그 회의 */
   meeting?: string;
+  /**
+   * ⭐ 익월물로 바꿔 계산했을 때, 원래(근월물) 계약월과 그 회의 뒤 날수(2026-12-16).
+   *   근월물 안 회의가 월말이라(`MIN_TAIL_DAYS` 미만) 풀 수 없어서 그 회의가 온전히 반영된 익월물을 썼다는 뜻이다.
+   */
+  fromNext?: { frontMonth: ContractMonth; daysAfter: number };
 };
 
 /**
@@ -330,6 +340,35 @@ export function impliedFromFutures(input: FedFuturesInput): FedFuturesResult | u
     singleMeeting: reflected.length === 1,
     meeting: reflected.length === 1 ? reflected[0] : undefined,
   };
+}
+
+/**
+ * ⭐ 익월물로 받친다 (2026-12-16).
+ *
+ * 왜: 근월물 안 회의가 월말이면(회의 뒤 날수 < `MIN_TAIL_DAYS`) 풀지 않고 「변화 없음」으로 가정한다. 그러면 큰 숫자는
+ * 사실상 「지금 금리와 근월 평균의 작은 차이」가 되어 **그 회의의 기대를 크게 낮춰 보인다.** 12/16 실측: 1월물(1/27 회의 ·
+ * 뒤 4일)로 12%, 2월물로 82%였다(CHANGELOG 12/16).
+ * 어떻게: 그 회의가 **시작 전에 열려 온전히 반영되는** 다음 달 계약을 같은 계산에 넣는다. 다음 달 안에 다른 회의가 없고,
+ * 반영된 회의가 바로 그 하나일 때만 쓴다(CME 페드워치·볼트 `fedwatch.py`와 같은 방식).
+ * ⚠ 두 계약의 시세일이 다르면 쓰지 않는다 — 다른 날 가격을 섞으면 어느 날의 기대인지 모른다.
+ * ⚠ 그 밖의 경우는 근월물 결과(가정 포함)를 그대로 낸다. 근월물에 회의가 아예 없는 달은 이 함수가 다루지 않는다(다음 조각 후보).
+ */
+export function impliedWithNext(
+  front: FedFuturesInput,
+  next?: { impliedAvg: number; contractMonth: ContractMonth; quoteDate: string },
+): FedFuturesResult | undefined {
+  const r = impliedFromFutures(front);
+  if (!r || r.solved || r.assumedFlat.length !== 1 || r.reflected.length !== 0) return r;
+  if (!next || !Number.isFinite(next.impliedAvg)) return r;
+  if (next.quoteDate !== front.quoteDate || next.contractMonth !== monthsAfter(front.contractMonth, 1)) return r;
+
+  const r2 = impliedFromFutures({ ...front, impliedAvg: next.impliedAvg, contractMonth: next.contractMonth });
+  const meeting = r.assumedFlat[0];
+  if (!r2 || r2.solved || r2.assumedFlat.length !== 0 || r2.reflected.length !== 1 || r2.reflected[0] !== meeting) return r;
+
+  const days = daysInMonth(front.contractMonth);
+  const daysAfter = days - (Number(effectiveDate(meeting).slice(8, 10)) - 1);
+  return { ...r2, fromNext: { frontMonth: front.contractMonth, daysAfter } };
 }
 
 /**
@@ -425,5 +464,9 @@ export function fedFuturesSentence(r: FedFuturesResult): string {
       ? ` ⚠ 계약월 안의 ${r.assumedFlat.join(" · ")} 회의는 **변화 없음으로 가정**했고, 그 가정이 이 달의 ${(r.assumedWeight * 100).toFixed(0)}%에 걸려 있습니다.`
       : "";
 
-  return `${head}${attribution}${caveat} CME 페드워치가 아니라 선물 가격에서 우리가 계산한 값입니다.`;
+  const via = r.fromNext
+    ? ` ${r.fromNext.frontMonth}물은 이 회의 뒤가 ${r.fromNext.daysAfter}일뿐이라 잡음이 커서, 회의가 온전히 반영된 ${r.contractMonth}물로 계산했습니다.`
+    : "";
+
+  return `${head}${attribution}${caveat}${via} CME 페드워치가 아니라 선물 가격에서 우리가 계산한 값입니다.`;
 }
