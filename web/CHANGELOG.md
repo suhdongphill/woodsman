@@ -10,6 +10,31 @@
 
 ---
 
+## 2026-12-16 (3) — 폰트 저장소 동봉: `next/font/google` → 동봉 Noto Sans KR(CI 폰트 오류 끝)
+
+### 왜 · 근거
+- 증상: CI 빌드가 `An error occurred in next/font` · `TypeError: Cannot read properties of null (reading '1')`로 간헐 실패했다(11/7 · 11/25×2 · 12/16 744bd4a). 원인: `next/font/google`은 **빌드할 때마다** 구글에서 폰트 CSS·파일을 받는다. 그 응답이 CI에서 가끔 비정상이다. 로컬 빌드는 매번 통과했다.
+- 결정: 운영자 「폰트 저장소 동봉 진행해 주세요」(리마인더 결정 대기 항목).
+
+### 무엇을 (모듈별)
+- 실측: 빌드가 받던 Noto Sans KR은 **가변 폰트의 unicode-range 조각 124개(3.7MB)**이고, 굵기 300~700이 같은 파일을 나눠 쓴다(굵기별 URL 목록이 같다). 운영은 라틴 조각 하나를 HTTP `Link: rel=preload`로 미리 불렀다.
+- ⚠ `next/font/local`은 쓰지 않았다. 조각(unicode-range)을 지원하지 않아 한 파일로 묶으면 첫 방문에 수 MB를 받는다.
+- `src/app/fonts/noto-sans-kr.css`: 빌드가 만들던 @font-face를 그대로 옮겼다(조각 123개 · `font-weight: 300 700` 한 줄씩 · 대체 폰트 `Noto Sans KR Fallback` Arial 크기 보정 그대로 · `--font-noto-sans-kr` 변수 같은 값). 파일은 `src/app/fonts/noto-sans-kr/*.woff2`. 상대 경로라 Next가 지문 붙은 `/_next/static/media/`로 내보낸다(전과 같은 영구 캐시). 라이선스 `OFL.txt`(SIL OFL 1.1 · google/fonts 원문)를 동봉했다.
+- 라틴 조각(숫자·영문)만 `public/fonts/noto-sans-kr-latin-a2b595637af69bc7.woff2`(이름에 지문)에 두고, `layout.tsx`가 `<link rel="preload">`로 미리 부른다. 주소 상수는 `lib/fonts.ts`에 있다.
+- `lib/fonts.test.ts`: preload 파일 존재와 CSS 주소 일치, CSS 조각 123개와 폴더 woff2 일대일, 모두 `wOF2` 시그니처, `layout.tsx`에 `next/font/google`이 없음, OFL 동봉을 디스크를 읽어 대조한다(§2-1 · 하나만 바뀌면 글꼴이 조용히 대체 폰트로 떨어진다).
+- 파일 출처: 같은 날 로컬 `npm run check` 빌드가 구글에서 받은 `.next/static/media`(같은 빌드의 CSS로 조각·범위를 짝지었다).
+
+### 확인 (로컬)
+- `npm run check` 종료코드 0(테스트 2098). 빌드 CSS: @font-face 125개(대체 1 + 라틴 1 + 조각 123) · `gstatic` 0건 · media woff2 123개.
+- `next start`: `/fonts/…latin…woff2` 200(25,804B) · `/_next/static/media/…woff2` 200 · HTML `<link rel="preload" href="/fonts/…" as="font" crossorigin>`.
+
+### 배포 전 가설
+- CI 빌드가 폰트 때문에 실패하지 않는다(구글 요청이 없다). 다음 몇 번의 배포에서 `next/font` 오류 0건이어야 한다.
+- 화면 글꼴은 그대로 Noto Sans KR이다(굵기·줄 높이 변화 없음). 운영 HTML에 `/fonts/noto-sans-kr-latin-…woff2` preload가 있고, 한글 조각은 `/_next/static/media/`에서 내려온다. 티스토리 클릭: 영향이 없어야 한다.
+- 차이 하나: preload가 HTTP `Link` 헤더에서 HTML `<link>`로 바뀐다. 라틴 조각은 `public/` 경로라 영구 캐시가 아니라 재검증(ETag)이다(25KB · 한 요청).
+
+---
+
 ## 2026-12-16 (2) — 금리 방향: 근월물에 회의가 없는 달도 익월물에서 다음 회의를
 
 ### 왜 · 근거

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
-import { Noto_Sans_KR } from "next/font/google";
 import { AdSense } from "@/components/analytics/AdSense";
 import { siteUrl } from "@/lib/site-url";
 import {
@@ -10,14 +9,11 @@ import {
   SITE_TITLE,
   OG_DEFAULT_IMAGES,
 } from "@/lib/site-identity";
+import { FONT_PRELOAD_HREF } from "@/lib/fonts";
+// ⚠ 폰트는 저장소에 동봉한다(2026-12-16 · `lib/fonts.ts` 머리말).
+import "./fonts/noto-sans-kr.css";
 import "./globals.css";
 
-const notoSansKr = Noto_Sans_KR({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-noto-sans-kr",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   // OG·canonical이 절대 URL이어야 해서 기준 주소를 못 박는다(SITE_URL).
@@ -84,8 +80,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={notoSansKr.variable} suppressHydrationWarning>
+    <html lang="ko" suppressHydrationWarning>
       <head>
+        <link rel="preload" href={FONT_PRELOAD_HREF} as="font" type="font/woff2" crossOrigin="" />
         {/*
           ⚠ 첫 페인트 **전에** 저장된 테마를 붙인다. 없으면 다크를 고른 사람이
              흰 화면을 한 번 맞는다(FOUC). 판단은 lib/theme.ts에 있고 여기서는 실행만 한다.
