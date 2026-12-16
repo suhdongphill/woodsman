@@ -266,7 +266,10 @@ export type FedFuturesResult = {
    * ⭐ 익월물로 바꿔 계산했을 때, 원래(근월물) 계약월과 그 회의 뒤 날수(2026-12-16).
    *   근월물 안 회의가 월말이라(`MIN_TAIL_DAYS` 미만) 풀 수 없어서 그 회의가 온전히 반영된 익월물을 썼다는 뜻이다.
    */
-  fromNext?: { frontMonth: ContractMonth; daysAfter: number };
+  fromNext?:
+    | { reason: "short-tail"; frontMonth: ContractMonth; daysAfter: number }
+    /** ⭐ 2026-12-16(2) — 근월물 계약월에 회의가 **아예 없어** 다음 회의를 익월물에서 냈다 */
+    | { reason: "no-meeting"; frontMonth: ContractMonth };
 };
 
 /**
@@ -351,24 +354,45 @@ export function impliedFromFutures(input: FedFuturesInput): FedFuturesResult | u
  * 어떻게: 그 회의가 **시작 전에 열려 온전히 반영되는** 다음 달 계약을 같은 계산에 넣는다. 다음 달 안에 다른 회의가 없고,
  * 반영된 회의가 바로 그 하나일 때만 쓴다(CME 페드워치·볼트 `fedwatch.py`와 같은 방식).
  * ⚠ 두 계약의 시세일이 다르면 쓰지 않는다 — 다른 날 가격을 섞으면 어느 날의 기대인지 모른다.
- * ⚠ 그 밖의 경우는 근월물 결과(가정 포함)를 그대로 낸다. 근월물에 회의가 아예 없는 달은 이 함수가 다루지 않는다(다음 조각 후보).
+ * ⚠ 그 밖의 경우는 근월물 결과(가정 포함)를 그대로 낸다.
+ * ⭐ 근월물에 회의가 아예 없는 달도 익월물로 다음 회의를 낸다(같은 날 2번째 조각 · 아래 `!r` 갈래).
  */
 export function impliedWithNext(
   front: FedFuturesInput,
   next?: { impliedAvg: number; contractMonth: ContractMonth; quoteDate: string },
 ): FedFuturesResult | undefined {
   const r = impliedFromFutures(front);
-  if (!r || r.solved || r.assumedFlat.length !== 1 || r.reflected.length !== 0) return r;
-  if (!next || !Number.isFinite(next.impliedAvg)) return r;
-  if (next.quoteDate !== front.quoteDate || next.contractMonth !== monthsAfter(front.contractMonth, 1)) return r;
+  const usable =
+    !!next &&
+    Number.isFinite(next.impliedAvg) &&
+    next.quoteDate === front.quoteDate &&
+    next.contractMonth === monthsAfter(front.contractMonth, 1);
 
-  const r2 = impliedFromFutures({ ...front, impliedAvg: next.impliedAvg, contractMonth: next.contractMonth });
+  /**
+   * ⭐ 근월물에 회의가 **아예 없는** 달(2026-12-16 · 2번째 조각). 예: 1/27 회의 뒤 1월 시세 → 2월물(회의 없음) · 3월물(3/17).
+   *   근월물과 익월물 사이에 회의가 없으므로 익월물 안 회의 전 금리는 지금 금리다 → 익월물에 같은 계산(풀기·온전 반영)을 그대로 건다.
+   *   ⚠ 익월물에서도 월말 회의라 풀 수 없거나(가정이 남으면) 회의가 둘이면 내지 않는다 — 그때는 예전처럼 `no-meeting` 안내.
+   */
+  if (!r) {
+    if (!usable || front.currentRate === undefined) return undefined;
+    const quote = front.quoteDate;
+    const between = front.meetings.filter((d) => d > quote && effectiveDate(d) <= `${front.contractMonth}-${String(daysInMonth(front.contractMonth)).padStart(2, "0")}`);
+    if (between.length !== 0) return undefined;
+    const r2 = impliedFromFutures({ ...front, impliedAvg: next!.impliedAvg, contractMonth: next!.contractMonth });
+    if (!r2 || r2.assumedFlat.length !== 0 || !r2.singleMeeting) return undefined;
+    return { ...r2, fromNext: { reason: "no-meeting", frontMonth: front.contractMonth } };
+  }
+
+  if (r.solved || r.assumedFlat.length !== 1 || r.reflected.length !== 0) return r;
+  if (!usable) return r;
+
+  const r2 = impliedFromFutures({ ...front, impliedAvg: next!.impliedAvg, contractMonth: next!.contractMonth });
   const meeting = r.assumedFlat[0];
   if (!r2 || r2.solved || r2.assumedFlat.length !== 0 || r2.reflected.length !== 1 || r2.reflected[0] !== meeting) return r;
 
   const days = daysInMonth(front.contractMonth);
   const daysAfter = days - (Number(effectiveDate(meeting).slice(8, 10)) - 1);
-  return { ...r2, fromNext: { frontMonth: front.contractMonth, daysAfter } };
+  return { ...r2, fromNext: { reason: "short-tail", frontMonth: front.contractMonth, daysAfter } };
 }
 
 /**
@@ -439,12 +463,17 @@ export function fedFuturesGap(input: Partial<FedFuturesInput> & { meetings: stri
 export function fedFuturesSentence(r: FedFuturesResult): string {
   const dir = r.impliedChange >= 0 ? "인상" : "인하";
   const pct = `${(Math.abs(r.hikeShare) * 100).toFixed(0)}%`;
+  const via = !r.fromNext
+    ? ""
+    : r.fromNext.reason === "short-tail"
+      ? ` ${r.fromNext.frontMonth}물은 이 회의 뒤가 ${r.fromNext.daysAfter}일뿐이라 잡음이 커서, 회의가 온전히 반영된 ${r.contractMonth}물로 계산했습니다.`
+      : ` ${r.fromNext.frontMonth}물 계약월에는 회의가 없어, 다음 회의가 걸린 ${r.contractMonth}물로 계산했습니다.`;
   if (r.solved) {
     const s = r.solved;
     return (
       `${r.contractMonth} 연방기금 선물이 말하는 그 달 평균 실효금리는 ${r.impliedAvg.toFixed(3)}%입니다. ` +
       `${s.meeting} 회의 전 ${s.daysBefore}일을 현재 금리 ${r.currentRate.toFixed(2)}%로 두고 풀면 회의 뒤 금리는 ${r.rateAfter.toFixed(2)}%로, ` +
-      `${STEP * 100}bp ${dir} 한 번을 1로 보면 ${pct}에 해당합니다. ` +
+      `${STEP * 100}bp ${dir} 한 번을 1로 보면 ${pct}에 해당합니다.${via} ` +
       `CME 페드워치가 아니라 선물 가격에서 우리가 계산한 값입니다.`
     );
   }
@@ -463,10 +492,6 @@ export function fedFuturesSentence(r: FedFuturesResult): string {
     r.assumedFlat.length > 0
       ? ` ⚠ 계약월 안의 ${r.assumedFlat.join(" · ")} 회의는 **변화 없음으로 가정**했고, 그 가정이 이 달의 ${(r.assumedWeight * 100).toFixed(0)}%에 걸려 있습니다.`
       : "";
-
-  const via = r.fromNext
-    ? ` ${r.fromNext.frontMonth}물은 이 회의 뒤가 ${r.fromNext.daysAfter}일뿐이라 잡음이 커서, 회의가 온전히 반영된 ${r.contractMonth}물로 계산했습니다.`
-    : "";
 
   return `${head}${attribution}${caveat}${via} CME 페드워치가 아니라 선물 가격에서 우리가 계산한 값입니다.`;
 }

@@ -130,9 +130,18 @@ export function FedFuturesCard({
 
       {result.fromNext && (
         <p className="mt-3 text-[11.5px] leading-relaxed text-gray-400">
-          {result.meeting} 회의는 {result.fromNext.frontMonth}물 계약월의 끝에 붙어 회의 뒤가{" "}
-          {result.fromNext.daysAfter}일뿐입니다. 그 며칠로 거꾸로 풀면 가격 잡음이 몇 배로 커져서, 이 회의가 처음부터
-          반영된 <strong>{result.contractMonth}물</strong>로 계산했습니다.
+          {result.fromNext.reason === "short-tail" ? (
+            <>
+              {result.meeting} 회의는 {result.fromNext.frontMonth}물 계약월의 끝에 붙어 회의 뒤가{" "}
+              {result.fromNext.daysAfter}일뿐입니다. 그 며칠로 거꾸로 풀면 가격 잡음이 몇 배로 커져서, 이 회의가 처음부터
+              반영된 <strong>{result.contractMonth}물</strong>로 계산했습니다.
+            </>
+          ) : (
+            <>
+              {result.fromNext.frontMonth}물 계약월에는 FOMC 회의가 없어 그 계약으로는 다음 회의를 읽을 수 없습니다.
+              그래서 다음 회의({result.meeting})가 걸린 <strong>{result.contractMonth}물</strong>로 계산했습니다.
+            </>
+          )}
         </p>
       )}
 

@@ -352,7 +352,7 @@ describe("impliedWithNext — 월말 회의는 익월물로", () => {
     expect(r.singleMeeting).toBe(true);
     expect(r.meeting).toBe("2027-01-27");
     expect(r.assumedFlat).toEqual([]);
-    expect(r.fromNext).toEqual({ frontMonth: "2027-01", daysAfter: 4 });
+    expect(r.fromNext).toEqual({ reason: "short-tail", frontMonth: "2027-01", daysAfter: 4 });
     expect(Math.round(r.hikeShare * 100)).toBe(82);
     expect(fedFuturesSentence(r)).toContain("2027-02물로 계산");
   });
@@ -381,5 +381,49 @@ describe("impliedWithNext — 월말 회의는 익월물로", () => {
 
   it("익월물이 없으면 근월물 결과(가정 포함) 그대로", () => {
     expect(impliedWithNext(front)!.assumedFlat).toEqual(["2027-01-27"]);
+  });
+});
+
+/**
+ * ⭐ 근월물에 회의가 없는 달(2026-12-16 · 2번째 조각). 숫자는 **가상**이다(1/28 시세는 아직 없다) — 식만 본다.
+ *   1/27 회의 뒤 1/28 시세: 근월물 = 2월물(회의 없음), 익월물 = 3월물(3/17 회의 · 효력 3/18 · 전 17일 / 뒤 14일).
+ */
+describe("impliedWithNext — 회의 없는 달은 익월물에서 다음 회의를", () => {
+  const MEETINGS_2027 = ["2027-01-27", "2027-03-17", "2027-04-28"];
+  const front = { impliedAvg: 4.4, contractMonth: "2027-02", currentRate: 4.39, meetings: MEETINGS_2027, quoteDate: "2027-01-28" };
+  const next = { impliedAvg: 4.5, contractMonth: "2027-03", quoteDate: "2027-01-28" };
+
+  it("근월물만으로는 낼 것이 없다(no-meeting)", () => {
+    expect(impliedFromFutures(front)).toBeUndefined();
+    expect(fedFuturesGap(front).reason).toBe("no-meeting");
+  });
+
+  it("⭐ 익월물(3월물) 안 3/17 회의를 지금 금리로 풀어 낸다", () => {
+    const r = impliedWithNext(front, next)!;
+    expect(r.contractMonth).toBe("2027-03");
+    expect(r.solved).toEqual({ meeting: "2027-03-17", daysBefore: 17, daysAfter: 14 });
+    expect(r.meeting).toBe("2027-03-17");
+    expect(r.fromNext).toEqual({ reason: "no-meeting", frontMonth: "2027-02" });
+    // (4.5×31 − 17×4.39) / 14 = 4.6336 → +0.2436 → 97%
+    expect(r.rateAfter).toBeCloseTo(4.6336, 3);
+    expect(Math.round(r.hikeShare * 100)).toBe(97);
+    expect(fedFuturesSentence(r)).toContain("2027-02물 계약월에는 회의가 없어");
+  });
+
+  it("⚠ 익월물 안 회의도 월말(뒤 < 5일)이면 내지 않는다", () => {
+    expect(impliedWithNext({ ...front, meetings: ["2027-01-27", "2027-03-29"] }, next)).toBeUndefined();
+  });
+
+  it("⚠ 익월물 안 회의가 둘이면 내지 않는다", () => {
+    expect(impliedWithNext({ ...front, meetings: ["2027-01-27", "2027-03-03", "2027-03-17"] }, next)).toBeUndefined();
+  });
+
+  it("⚠ 시세일이 다르거나 계약월이 어긋나면 내지 않는다", () => {
+    expect(impliedWithNext(front, { ...next, quoteDate: "2027-01-27" })).toBeUndefined();
+    expect(impliedWithNext(front, { ...next, contractMonth: "2027-04" })).toBeUndefined();
+  });
+
+  it("⚠ 현재 금리가 없으면 내지 않는다", () => {
+    expect(impliedWithNext({ ...front, currentRate: undefined }, next)).toBeUndefined();
   });
 });
