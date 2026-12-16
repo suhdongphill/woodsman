@@ -10,6 +10,21 @@
 
 ---
 
+## 2026-12-16 — ISM 제조업 PMI 11월분 입력(55.4) · 운영 데이터
+
+### 왜 · 근거
+- system-check ⚠: 「ISM 2026-11 값이 아직 없다(발표 12/1)」. 운영자: 「ISM 입력해 줘」.
+- 값: 2026-11 **55.4**. 근거는 ISM 보도자료(PR Newswire 12/1 배포, `…manufacturing-pmi-at-55-4-november-2026-ism-manufacturing-pmi-report-302952974.html`) 원문을 직접 받아 읽은 것이다. 제목 「Manufacturing PMI® at 55.4%; November 2026 …」, 본문 「registered 55.4 percent in November, 0.1 percentage point lower than the October figure of 55.5 percent」, 요약표 「Manufacturing PMI® 55.4 55.5 -0.1」. 교차 대조: 10월 55.5 = 저장값. ismworld.org 원문은 로그인이 필요해 열지 못했다.
+- ⚠ 대조 중 함정: 본문의 「55.4 … compared to October's reading of 52.9」는 **수입 지수(Imports)** 문장이다. 같은 55.4라 헤드라인 PMI로 오인하기 쉽다. 위임 에이전트 요약은 이 부분을 반대로 섞어 보고했다. 요약이 아니라 원문으로 판정했다(data-is-trust).
+
+### 무엇을 (운영 데이터 · 코드 무변경)
+- 11/15와 같은 경로: L1 `MacroObservation`(vintage 2026-12-16 · origin MANUAL) → L2 `MacroPoint`(source MANUAL) → `AdminLog` `macro.manual-point`. 모두 `--command` 한 줄씩.
+
+### 확인
+- system-check 「ISM」 ✓. 준칙 확률은 바뀌지 않아야 한다(성장 공백 `max(0, 50 − ISM)` = 0 · 11/15 절과 같다).
+
+---
+
 ## 2026-12-16 — 금리 방향: 월말 회의는 익월물(2월물)로 계산 · 지표 `zq_next` 추가
 
 ### 왜 · 근거
