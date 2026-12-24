@@ -41,7 +41,12 @@
 - 로그인 없이 `/admin/income-design`을 열면 로그인으로 넘어간다(307 · 404·500이 아니다).
 - 모델 데이터는 배포본에 없다. 빌드 산출물(`.next/static`·`.next/server`)에서 기업명·원본 해시가 나오지 않았다(배포 전 grep). 운영자가 파일을 고르기 전에는 「모델 파일 열기」만 보인다.
 
-### 배포 · 확인
+### 배포 · 확인 (2026-12-24)
+- push 때 원격에 예약 수집 `rates.json` 커밋 6개가 먼저 있어 거절됐다 → 데이터 파일 한 개뿐이라 rebase 후 push(e6b84a3 · a3848bb · bdac5c4).
+- Deploy to Cloudflare Workers run 51596895350 성공(13:45:38Z).
+- 운영: `/` · `/blog` · `/portfolio` 200. 로그인 없이 `/admin/income-design` → 307 `/login?next=%2Fadmin%2Fincome-design`(가설 ② 맞음).
+- ⚠ 못 본 것: 로그인 뒤 화면(파일 열기 · 필터 · 정렬 · 행 펼치기 · 390px). 운영자가 열어 보고 알려 주면 여기 적는다.
+- 기록: /admin/releases rel_20261224_income_design_explore
 
 ---
 
