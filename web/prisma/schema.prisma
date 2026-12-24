@@ -1684,3 +1684,47 @@ model InsightDraft {
 
   @@index([status, createdAt])
 }
+
+// ────────────── 배당주 인컴 설계(2026-12-24) ──────────────
+// 볼트 배치(export-portal-income.py → refresh-income.ps1)가 싣는다. 마이그레이션 20261224190000_income_design.
+// ⚠ 점수는 저장하지 않는다 — 입력값만 싣고 lib/income-design이 읽을 때 계산한다.
+
+/// 배치 실행 1회분. ⚠ 볼트가 맨 마지막에 넣는다(화면은 이 행이 있는 실행만 읽는다).
+model IncomeRun {
+  /// ir_<모델 기준일>_<원본 sha256 앞 8자>
+  id           String   @id
+  modelAsOf    String
+  sourceSha256 String
+  collectedAt  String
+  /// Weights JSON
+  weights      String
+  /// ModelParams JSON
+  params       String
+  /// 출처·메모·종목코드 맞춤 기록 JSON
+  meta         String
+  createdAt    DateTime @default(now())
+
+  @@index([collectedAt])
+}
+
+/// 후보 기업 입력값(Company JSON). 계좌 정보 없음.
+model IncomeCandidate {
+  runId     String
+  stockCode String
+  ord       Int
+  name      String
+  sector    String
+  data      String
+
+  @@id([runId, stockCode])
+  @@index([stockCode])
+}
+
+/// 관리자 관심 표시(공개하지 않는다).
+model IncomePick {
+  stockCode String  @id
+  name      String
+  pickedAt  String
+  pickedBy  String
+  note      String?
+}
