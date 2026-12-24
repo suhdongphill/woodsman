@@ -37,6 +37,13 @@
 - 공개·관리자 화면 모두 그대로다(표 3개만 생긴다). 티스토리 클릭: 영향이 없어야 한다.
 - 배포 뒤 `refresh-income.ps1`을 한 번 돌리면 운영 D1에 `IncomeRun` 1행 · `IncomeCandidate` 58행이 생기고, 같은 엑셀로 다시 돌리면 D1을 건드리지 않는다(종료 3).
 
+### 배포 · 확인 (2026-12-24)
+- caed853 → Deploy run 51601090260 성공(14:10:27Z). 운영 D1에 `IncomeRun`·`IncomeCandidate`·`IncomePick` 생성 확인. `/` · `/portfolio` 200.
+- `refresh-income.ps1` 첫 실행(23:10 KST): 굽기 → 원격 4묶음 7초 → state `applied: true`. 운영 조회: `ir_2026-12-24_0527e2e7` · 후보 58 · 종목코드 58(중복 없음). 가설 맞음.
+- 두 번째 실행: 로그 줄 없음 · `export-portal-income.py` 종료 3(「원본이 마지막 적재와 같다」) — D1을 건드리지 않았다. 가설 맞음.
+- ⚠ 아직 매일 작업(`update-daily.ps1`)이 부른 실행은 못 봤다 — 다음 07:40 이후 `refresh-income.log`에 줄이 없어야 정상(엑셀 그대로).
+- 기록: /admin/releases rel_20261224_income_batch_tables
+
 ---
 
 ## 2026-12-24 (2) — 배당주 인컴 설계 2번 조각: `/admin/income-design` 후보 탐색(관리자 전용 · 배포 전)
