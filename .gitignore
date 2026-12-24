@@ -21,3 +21,9 @@ web/tsconfig.tsbuildinfo
 
 # 오늘의 브리핑 원고(운영자 작업 폴더) — SNS 출처·채널 평가가 들어 있다. ⚠ 공개 저장소라 올리지 않는다(2026-10-31).
 /briefing/
+
+# 배당주 인컴 설계(2026-12-24) — 모델 엑셀(muse 작성)과 변환 JSON. ⚠ 공개 저장소라 올리지 않는다.
+#    관리자 전용 화면의 데이터가 GitHub에서 그대로 보이게 된다(/briefing/과 같은 이유). 운영 반영은 관리자 업로드(D1)로.
+docs/holdings-dividend-selection-model.xlsx
+docs/~$*
+web/data/income-design/

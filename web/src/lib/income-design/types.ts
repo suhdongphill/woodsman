@@ -1,0 +1,176 @@
+/**
+ * 배당주 인컴 설계 — 데이터 모델(1번 조각 · 2026-12-24).
+ *
+ * 원본: muse가 만든 `holdings-dividend-selection-model.xlsx`(기준일 2026-12-24 · 58개).
+ * 변환: `scripts/income-design/xlsx_to_json.py` → `data/income-design/model.json`(⚠ 공개 저장소라 커밋하지 않는다).
+ *
+ * ⚠ 빈칸은 `null`이다. **0이 아니다**(미확인). 계산은 null을 분모에서 빼고, 뺀 비중을 함께 돌려준다.
+ * ⚠ 기업명이 식별자다. `stockCode`는 나중에 채울 자리(지금은 전부 null).
+ */
+
+export type Sector = "금융지주" | "대형 일반지주" | "소비재·식품·패션" | "산업재·소재·자동차부품";
+export const SECTORS: readonly Sector[] = ["금융지주", "대형 일반지주", "소비재·식품·패션", "산업재·소재·자동차부품"];
+
+/** 포트폴리오 규칙이 보는 위험 묶음 — 섹터와 다를 수 있다(현대지에프홀딩스 = 유통). */
+export type Bucket = "금융지주" | "대형 일반지주" | "소비재·식품·유통" | "산업재·소재 위성";
+
+export type Verdict = "핵심 후보" | "통과" | "주의" | "제외";
+export type Reliability = "높음" | "보통" | "낮음";
+
+/** 7개 항목 키 — 엑셀 「모델_가중치」 순서. */
+export type ScoreKey = "dividend" | "stability" | "growth" | "valuation" | "valueUp" | "liquidityGovernance" | "flow";
+export const SCORE_KEYS: readonly ScoreKey[] = ["dividend", "stability", "growth", "valuation", "valueUp", "liquidityGovernance", "flow"];
+export const SCORE_LABELS: Record<ScoreKey, string> = {
+  dividend: "배당수익률·지속성",
+  stability: "재무안정성",
+  growth: "2027 성장성",
+  valuation: "저평가",
+  valueUp: "밸류업 실행력",
+  liquidityGovernance: "포트폴리오·유동성·지배구조",
+  flow: "수급·실적 모멘텀·오버행",
+};
+
+export type Weights = Record<ScoreKey, number>;
+
+/** 자사주 발표 유형 — ⚠ 「보유 자사주 소각」은 새 매수 수요가 아니다(수급 효과를 과대평가하지 않는다). */
+export type BuybackType = "신규 장내매입" | "보유 자사주 소각" | "둘 다" | "없음·미확인";
+
+export interface RiskInput {
+  foreign5d: number | null;
+  foreign20d: number | null;
+  inst5d: number | null;
+  inst20d: number | null;
+  foreignOwnership: number | null;
+  foreignOwnershipChg20d: number | null;
+  buybackType: BuybackType | null;
+  newBuybackEok: number | null;
+  /** 신규 매입 또는 소각 주식이 발행주식에서 차지하는 비율 */
+  buybackShareRatio: number | null;
+  buybackStart: string | null;
+  buybackEnd: string | null;
+  buybackProgress: number | null;
+  cancelStatus: "확정" | "계획" | null;
+  remainingPromiseEok: number | null;
+  insiderSale: "매도-일반" | "매도-사유명확·지분유지" | null;
+  insiderSaleNote: string | null;
+  earningsSurprise: string | null;
+  earningsNote: string | null;
+  nextQuarterLoss: string | null;
+  outlook2027: "상향" | "유지" | "하향" | "미확인" | null;
+  keySubsidiary: string | null;
+  subsidiaryDependence: number | null;
+  navSensitivity: string | null;
+  navDirectHit: string | null;
+  oneOffProfit: string | null;
+  macroSensitivity: string | null;
+  dividendCut: string | null;
+  /** 0~100 입력값. 엑셀은 미확인 종목에 중립 60을 넣어 두었다. */
+  flowScore: number | null;
+  riskAsOf: string | null;
+  riskSourceUrl: string | null;
+  reliability: Reliability;
+}
+
+export interface Company {
+  name: string;
+  stockCode: string | null;
+  sector: Sector;
+  coreBusiness: string | null;
+  marketCapEok: number | null;
+  /** ⚠ 추정치(E) */
+  growth2027: number | null;
+  /** ⚠ 추정치(E) — 예상 DPS(원) */
+  dps: number | null;
+  /** ⚠ 추정치(E) — 예상 현금배당수익률 */
+  dividendYield: number | null;
+  totalShareholderYield: number | null;
+  pbr: number | null;
+  navDiscount: number | null;
+  roe: number | null;
+  stabilityNote: string | null;
+  valueUpNote: string | null;
+  riskNote: string | null;
+  sourceUrl: string | null;
+  asOfNote: string | null;
+  /** 0~100 입력값(수급은 risk.flowScore) */
+  scores: Omit<Record<ScoreKey, number>, "flow">;
+  risk: RiskInput;
+}
+
+/** 추정치 표시가 붙는 필드 — 화면이 이 목록으로 「E」를 단다. */
+export const ESTIMATE_FIELDS: readonly (keyof Company)[] = ["growth2027", "dps", "dividendYield"];
+
+export interface ModelParams {
+  cashYieldHurdle: number;
+  penaltyCap: number;
+  pJointSelling: number;
+  pForeignSellInstAbsorb: number;
+  pInsiderSale: number;
+  pInsiderSaleClear: number;
+  pNextQuarterLoss: number;
+  pOutlookDown: number;
+  pDependence70: number;
+  pDependence50: number;
+  pNavDirectHit: number;
+  pOneOff: number;
+  pCancelOnlySmallBuy: number;
+  pDividendCut: number;
+  coreMin: number;
+  passMin: number;
+  cautionMin: number;
+  stabilityExclude: number;
+  liquidityExclude: number;
+  finMin: number;
+  finMax: number;
+  singleMax: number;
+  largeMin: number;
+  largeMax: number;
+  consumerMin: number;
+  consumerMax: number;
+  industrialMin: number;
+  industrialMax: number;
+  minCount: number;
+  maxCount: number;
+  rebalanceSingle: number;
+  rebalanceFin: number;
+  totalReturnTarget: number;
+  weightedPenaltyWarn: number;
+  [k: string]: number;
+}
+
+export interface PortfolioHolding {
+  name: string;
+  weightPct: number;
+  role?: string | null;
+}
+
+export interface ModelPortfolio {
+  key: string;
+  title: string;
+  summary: string | null;
+  strengths: string | null;
+  weaknesses: string | null;
+  holdings: PortfolioHolding[];
+}
+
+export interface GrowthScenarioInput {
+  label: string;
+  initialYield: number;
+  dpsGrowth: number | null;
+  buybackEffect: number | null;
+  valuationChange: number | null;
+}
+
+export interface IncomeModel {
+  meta: { modelAsOf: string; sourceFile: string; sha256: string; convertedAt: string; companyCount: number };
+  weights: Weights;
+  params: ModelParams;
+  companies: Company[];
+  portfolios: ModelPortfolio[];
+  portfolioExclusionNote: string | null;
+  growthScenarios: GrowthScenarioInput[];
+  sources: { title: string; url: string; asOf: string | null; usedFor: string | null }[];
+  sourceNotes: string[];
+  /** 엑셀이 계산한 값 — 웹 계산과 대조하는 데만 쓴다(화면에 그대로 내지 않는다). */
+  excel?: unknown;
+}
