@@ -57,6 +57,7 @@ export function assembleModel(run: IncomeRunRow, rows: IncomeCandidateRow[]): Va
       runId: run.id,
       collectedAt: run.collectedAt,
       autoFetchedAt: typeof meta.autoFetchedAt === "string" ? meta.autoFetchedAt : null,
+      dartFetchedAt: typeof meta.dartFetchedAt === "string" ? meta.dartFetchedAt : null,
     },
     weights,
     params,

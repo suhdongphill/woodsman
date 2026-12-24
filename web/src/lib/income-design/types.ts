@@ -92,10 +92,43 @@ export interface AutoMetrics {
   errors: string[];
 }
 
+/**
+ * DART 원자료(S2 · 볼트 `fetch-income-dart.py` · 2026-12-25). 단위: 비율 소수 · DPS 원 · 금액 억원(buyback) / 원(재무).
+ * ⚠ DPS는 최근 액면 기준으로 맞춘 값이다(액면분할이 배당 축소로 보이지 않게) — 맞춘 해는 faceAdjustedYears.
+ */
+export interface DartMetrics {
+  dividend: {
+    fy: number;
+    dps: Record<string, number>;
+    faceAdjustedYears: number[] | null;
+    payoutRatio: number | null;
+    yieldDart: number | null;
+    cutYears: number[];
+    noCutStreak: number;
+  } | null;
+  finance: {
+    fy: number;
+    basis: string;
+    debtRatio: number | null;
+    roe: number | null;
+    niToOp: number | null;
+    netIncome: number | null;
+    opIncome: number | null;
+  } | null;
+  lastQuarter: { fy: number; q: number; netIncome: number; loss: boolean } | null;
+  majorHolder: { pct: number | null; topName: string | null } | null;
+  buyback: { count: number; amountEok: number | null; items: { date: string | null; amountEok: number | null; method: string | null }[] } | null;
+  disclosures: { cancel: string[]; valueUp: string[]; dividendDecision: string[]; disposal: string[] } | null;
+  insider90d: { netShares: number; sellReports: number; buyReports: number } | null;
+  errors: string[];
+}
+
 export interface Company {
   name: string;
   /** 자동 수집 원자료 — 아직 수집 전이면 없다 */
   auto?: AutoMetrics | null;
+  /** DART 원자료 — 아직 수집 전이면 없다 */
+  dart?: DartMetrics | null;
   stockCode: string | null;
   sector: Sector;
   coreBusiness: string | null;
@@ -195,6 +228,7 @@ export interface IncomeModel {
     runId?: string;
     collectedAt?: string;
     autoFetchedAt?: string | null;
+    dartFetchedAt?: string | null;
   };
   weights: Weights;
   params: ModelParams;

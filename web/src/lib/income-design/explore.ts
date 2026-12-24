@@ -8,6 +8,7 @@
  */
 import type { Reliability, Sector, Verdict } from "./types";
 import type { ScoredCompany } from "./score";
+import { weaknesses } from "./weakness";
 
 export type SortKey =
   | "final"
@@ -15,6 +16,9 @@ export type SortKey =
   | "autoPbr"
   | "autoGrowth"
   | "autoMarketCap"
+  | "noCutStreak"
+  | "roe5"
+  | "weaknessCount"
   | "dividendYield"
   | "totalShareholderYield"
   | "growth2027"
@@ -27,6 +31,9 @@ export const SORT_LABELS: Record<SortKey, string> = {
   autoPbr: "PBR(자동)",
   autoGrowth: "차년 EPS 성장(자동)",
   autoMarketCap: "시가총액(자동)",
+  noCutStreak: "배당 무감액 연수(DART)",
+  roe5: "ROE(DART)",
+  weaknessCount: "약점 수",
   dividendYield: "현금배당수익률(E)",
   totalShareholderYield: "총주주환원",
   growth2027: "2027 성장률(E)",
@@ -47,6 +54,8 @@ export interface ExploreFilter {
   minFinal: number | null;
   /** 레드플래그가 있는 종목 숨기기 */
   noFlags: boolean;
+  /** 자동 약점(weakness.ts)이 있는 종목 숨기기 */
+  noWeakness?: boolean;
 }
 
 export const DEFAULT_FILTER: ExploreFilter = {
@@ -74,6 +83,12 @@ export function sortValue(s: ScoredCompany, key: SortKey): number | null {
       return s.company.auto?.epsGrowthNext ?? null;
     case "autoMarketCap":
       return s.company.auto?.marketCapEok ?? null;
+    case "noCutStreak":
+      return s.company.dart?.dividend?.noCutStreak ?? null;
+    case "roe5":
+      return s.company.dart?.finance?.roe ?? null;
+    case "weaknessCount":
+      return s.company.dart || s.company.auto ? weaknesses(s.company).length : null;
     default:
       return s.company[key];
   }
@@ -100,6 +115,7 @@ export function explore(all: ScoredCompany[], f: ExploreFilter, sort: SortKey, d
     if (f.reliabilities.length && !f.reliabilities.includes(s.reliability)) return false;
     if (f.minFinal !== null && s.final < f.minFinal) return false;
     if (f.noFlags && s.flags.length > 0) return false;
+    if (f.noWeakness && weaknesses(c).length > 0) return false;
     if (f.minYield !== null) {
       if (c.dividendYield === null) {
         unknownYield++;
