@@ -3,19 +3,19 @@
 /**
  * 배당주 인컴 설계 — 후보 탐색(2번 조각 · 2026-12-24 · 관리자 전용).
  *
- * ⚠ 데이터는 **브라우저 안에서만** 읽는다. 운영자가 고른 `model.json`을 서버에 보내지 않고 저장하지도 않는다.
- *   - 공개 저장소라 JSON을 번들·저장소에 넣을 수 없고(.gitignore), 운영 반영 경로(D1 업로드)는 5번 조각이다.
- *   - 그래서 로컬과 운영에서 **같은 경로**로 동작한다(로컬 파일 폴백 같은 갈림길을 만들지 않는다 — 지침 3).
+ * ⚠ 데이터는 D1(볼트 배치가 싣는 IncomeRun·IncomeCandidate)에서 서버가 읽어 넘긴다(2026-12-24 A2).
+ *   전에는 운영자가 model.json을 골라 브라우저에서 읽었다 — 운영자 「자동으로 분석해서 화면에 보여주는 것」으로 바꿨다.
+ * ⚠ 점수·판정은 아직 **조언자(muse) 엑셀의 손점수**로 계산한다 — S3 자동 채점이 대체한다. 화면이 그 사실을 말한다.
+ *   자동 수집 값(배당 최근 결산·PBR·시총·EPS 성장·수급)은 칸 머리에 「자동」을 단다.
  * ⚠ 계산은 전부 `lib/income-design`이 한다. 이 파일은 보여 주기만 한다.
  */
 import { useMemo, useState } from "react";
-import { Card, CardTitle, EmptyState } from "@/components/ui/Card";
+import { Card, EmptyState } from "@/components/ui/Card";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { cx } from "@/lib/format";
 import type { IncomeModel, Reliability, Sector, Verdict } from "@/lib/income-design/types";
 import { SCORE_KEYS, SCORE_LABELS, SECTORS } from "@/lib/income-design/types";
 import { scoreAll, flowVerdict, type ScoredCompany } from "@/lib/income-design/score";
-import { validateModel } from "@/lib/income-design/validate";
 import { DEFAULT_FILTER, SORT_LABELS, explore, verdictCounts, type ExploreFilter, type SortKey } from "@/lib/income-design/explore";
 
 const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
@@ -29,6 +29,41 @@ function pct(v: number | null, digits = 1) {
 }
 function num(v: number | null, digits = 2) {
   return v === null ? "—" : v.toFixed(digits);
+}
+
+/** 억원 → 「50.9조」 · 「3,483억」 */
+function eokText(v: number | null) {
+  if (v === null) return "—";
+  return v >= 10000 ? `${(v / 10000).toFixed(1)}조` : `${Math.round(v).toLocaleString()}억`;
+}
+
+/** ISO 시각 → 「12/24 23:20」(KST로 읽는다 — 볼트 시각은 KST, D1 시각은 UTC Z) */
+function stamp(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** 칸 머리 표시: 자동 수집(a) · 조언자 엑셀(x) */
+function Src({ k }: { k: "a" | "x" }) {
+  return k === "a" ? (
+    <span className="ml-1 rounded bg-sky-500/15 px-1 text-[9px] text-sky-300" title="시스템이 매일 자동으로 모은 값">자동</span>
+  ) : (
+    <span className="ml-1 rounded bg-ink/10 px-1 text-[9px] text-gray-400" title="조언자(muse) 엑셀 값 — 자동 채점(S3)이 대체한다">엑셀</span>
+  );
+}
+
+/** 외국인+기관 20영업일 순매수(백만원 → 억원). 부호와 색을 함께(색만으로 말하지 않는다). */
+function FlowCell({ f }: { f: { foreignM: number | null; instM: number | null } | null }) {
+  if (!f || f.foreignM === null || f.instM === null) return <Missing>—</Missing>;
+  const v = (f.foreignM + f.instM) / 100;
+  return (
+    <span className={v >= 0 ? "text-up" : "text-down"} title={`외국인 ${(f.foreignM / 100).toFixed(0)}억 · 기관 ${(f.instM / 100).toFixed(0)}억`}>
+      {v >= 0 ? "+" : "−"}
+      {Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 })}억
+    </span>
+  );
 }
 
 function Missing({ children }: { children: React.ReactNode }) {
@@ -84,60 +119,6 @@ function ToggleChips<T extends string>({
   );
 }
 
-function Loader({ onLoaded }: { onLoaded: (m: IncomeModel, fileName: string) => void }) {
-  const [errors, setErrors] = useState<string[]>([]);
-  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setErrors([]);
-    let raw: unknown;
-    try {
-      raw = JSON.parse(await f.text());
-    } catch (err) {
-      console.error("[income-design] JSON 해석 실패", err);
-      setErrors([`JSON으로 읽을 수 없습니다: ${err instanceof Error ? err.message : String(err)}`]);
-      return;
-    }
-    const r = validateModel(raw);
-    if (!r.ok) {
-      console.error("[income-design] 모델 검증 실패", r.errors);
-      setErrors(r.errors);
-      return;
-    }
-    // 엑셀 계산값(excel)은 대조 전용이다 — 화면 상태에 들고 있지 않는다.
-    const { excel: _excel, ...model } = r.model;
-    void _excel;
-    onLoaded(model as IncomeModel, f.name);
-  }
-  return (
-    <Card>
-      <CardTitle>모델 파일 열기</CardTitle>
-      <p className="text-[13px] text-muted leading-relaxed">
-        <code className="text-gray-300">web/data/income-design/model.json</code>을 고르세요(변환:{" "}
-        <code className="text-gray-300">python scripts/income-design/xlsx_to_json.py</code>).
-        <br />
-        파일은 <strong className="text-gray-300">이 브라우저 안에서만</strong> 읽고 서버에 올리지 않습니다. 새로고침하면 다시 골라야 합니다.
-      </p>
-      <input
-        type="file"
-        accept=".json,application/json"
-        onChange={onFile}
-        className="mt-4 block text-[13px] text-gray-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border file:border-border file:bg-ink/5 file:text-gray-200"
-      />
-      {errors.length > 0 && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3">
-          <p className="text-[13px] font-medium text-red-300">읽지 못했습니다 — {errors.length}건</p>
-          <ul className="mt-1.5 list-disc pl-5 text-[12px] text-red-200/90 space-y-0.5 max-h-60 overflow-auto">
-            {errors.map((e, i) => (
-              <li key={i}>{e}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 function Detail({ s }: { s: ScoredCompany }) {
   const c = s.company;
   const r = c.risk;
@@ -186,6 +167,18 @@ function Detail({ s }: { s: ScoredCompany }) {
         </p>
       </div>
       <div>
+        <p className="text-muted mb-1.5">
+          자동 수집 <Src k="a" /> {c.auto?.priceAsOf ? `· 시세 기준 ${c.auto.priceAsOf}` : ""}
+        </p>
+        {c.auto ? (
+          <p className="text-gray-300 mb-3">
+            가격 {c.auto.price?.toLocaleString() ?? "—"}원 · DPS {c.auto.dpsTrailing?.toLocaleString() ?? "—"}원 · PER {num(c.auto.per)} ·
+            추정PER {num(c.auto.fper)} · 거래대금 {eokText(c.auto.tradingValueEok)}
+            {c.auto.errors.length > 0 && <span className="block text-yellow-400/90">못 받은 것: {c.auto.errors.join(" · ")}</span>}
+          </p>
+        ) : (
+          <p className="text-yellow-400/90 mb-3">아직 자동 수집 전입니다.</p>
+        )}
         {c.stabilityNote && <p><span className="text-muted">안정성 </span><span className="text-gray-300">{c.stabilityNote}</span></p>}
         {c.valueUpNote && <p><span className="text-muted">밸류업 </span><span className="text-gray-300">{c.valueUpNote}</span></p>}
         {c.riskNote && <p><span className="text-muted">위험 </span><span className="text-gray-300">{c.riskNote}</span></p>}
@@ -202,7 +195,7 @@ function Detail({ s }: { s: ScoredCompany }) {
   );
 }
 
-function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: string; onReset: () => void }) {
+function Explorer({ model }: { model: IncomeModel }) {
   const scored = useMemo(() => scoreAll(model.companies, { weights: model.weights, params: model.params }), [model]);
   const counts = useMemo(() => verdictCounts(scored), [scored]);
   const relCounts = useMemo(() => {
@@ -242,12 +235,12 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
             ))}
           </span>
           <span className="ml-auto text-[11px] text-muted">
-            {fileName} · {model.meta.sha256.slice(0, 10)}…{" "}
-            <button type="button" onClick={onReset} className="ml-2 text-sky-400 hover:underline">
-              다른 파일
-            </button>
+            배치 적재 {stamp(model.meta.collectedAt)} · 자동 수집 {stamp(model.meta.autoFetchedAt)}
           </span>
         </div>
+        <p className="mt-3 text-[12px] text-sky-300/90">
+          점수·판정은 아직 조언자(muse) 엑셀의 손점수로 계산한 값입니다 — 자동 채점(S3)이 대체합니다. 「자동」 칸은 시스템이 매일 모은 값입니다.
+        </p>
         {lowShare >= 0.5 && (
           <p className="mt-3 text-[12px] text-yellow-300/90">
             ⚠ 신뢰도 「낮음」이 {relCounts["낮음"]}개({Math.round(lowShare * 100)}%)입니다. 점수는 공개 지표와 정성 판단을 합친 입력값이고,
@@ -345,18 +338,19 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
         <EmptyState title="조건에 맞는 후보가 없습니다" description="필터를 풀어 보세요." />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[860px] text-[12px]">
+          <table className="w-full min-w-[1000px] text-[12px]">
             <thead className="bg-ink/5 text-muted">
               <tr className="text-left">
                 <th className="px-3 py-2 font-medium">순위</th>
                 <th className="px-3 py-2 font-medium">기업</th>
-                <th className="px-3 py-2 font-medium text-right">최종</th>
-                <th className="px-3 py-2 font-medium">판정</th>
-                <th className="px-3 py-2 font-medium text-right">현금배당</th>
-                <th className="px-3 py-2 font-medium text-right">총환원</th>
-                <th className="px-3 py-2 font-medium text-right">27 성장</th>
-                <th className="px-3 py-2 font-medium text-right">PBR</th>
-                <th className="px-3 py-2 font-medium text-right">ROE</th>
+                <th className="px-3 py-2 font-medium text-right">점수<Src k="x" /></th>
+                <th className="px-3 py-2 font-medium">판정<Src k="x" /></th>
+                <th className="px-3 py-2 font-medium text-right">배당 최근 결산<Src k="a" /></th>
+                <th className="px-3 py-2 font-medium text-right">배당 E<Src k="x" /></th>
+                <th className="px-3 py-2 font-medium text-right">PBR<Src k="a" /></th>
+                <th className="px-3 py-2 font-medium text-right">EPS 성장<Src k="a" /></th>
+                <th className="px-3 py-2 font-medium text-right">시총<Src k="a" /></th>
+                <th className="px-3 py-2 font-medium text-right">외+기 20일<Src k="a" /></th>
                 <th className="px-3 py-2 font-medium text-right">감점</th>
                 <th className="px-3 py-2 font-medium">신뢰도</th>
               </tr>
@@ -364,6 +358,7 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
             <tbody>
               {result.rows.map((s) => {
                 const c = s.company;
+                const a = c.auto ?? null;
                 const isOpen = open === c.name;
                 return [
                   <tr
@@ -385,20 +380,23 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
                     <td className="px-3 py-2">
                       <Badge tone={VERDICT_TONE[s.verdict]}>{s.verdict}</Badge>
                     </td>
-                    <td className={cx("px-3 py-2 text-right tabular-nums", s.hurdle === "충족" && "text-gold-400")}>
+                    <td className={cx("px-3 py-2 text-right tabular-nums", (a?.dividendYieldTrailing ?? 0) >= model.params.cashYieldHurdle && "text-gold-400")}>
+                      <Cell v={a?.dividendYieldTrailing ?? null} text={pct(a?.dividendYieldTrailing ?? null)} />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-gray-400">
                       <Cell v={c.dividendYield} text={pct(c.dividendYield)} estimate />
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      <Cell v={c.totalShareholderYield} text={pct(c.totalShareholderYield)} />
+                      <Cell v={a?.pbr ?? null} text={num(a?.pbr ?? null)} />
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      <Cell v={c.growth2027} text={pct(c.growth2027)} estimate />
+                      <Cell v={a?.epsGrowthNext ?? null} text={pct(a?.epsGrowthNext ?? null)} estimate />
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      <Cell v={c.pbr} text={num(c.pbr)} />
+                      <Cell v={a?.marketCapEok ?? null} text={eokText(a?.marketCapEok ?? null)} />
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
-                      <Cell v={c.roe} text={pct(c.roe)} />
+                      <FlowCell f={a?.flow20 ?? null} />
                     </td>
                     <td className={cx("px-3 py-2 text-right tabular-nums", s.penalty > 0 ? "text-red-300" : "text-gray-600")}>
                       {s.penalty > 0 ? `−${s.penalty.toFixed(1)}` : "0"}
@@ -409,7 +407,7 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
                   </tr>,
                   isOpen && (
                     <tr key={`${c.name}-detail`} className="bg-cardHover/60">
-                      <td colSpan={11} className="px-4 py-4">
+                      <td colSpan={12} className="px-4 py-4">
                         <Detail s={s} />
                       </td>
                     </tr>
@@ -428,8 +426,6 @@ function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: 
   );
 }
 
-export function IncomeDesignExplorer() {
-  const [loaded, setLoaded] = useState<{ model: IncomeModel; fileName: string } | null>(null);
-  if (!loaded) return <Loader onLoaded={(model, fileName) => setLoaded({ model, fileName })} />;
-  return <Explorer model={loaded.model} fileName={loaded.fileName} onReset={() => setLoaded(null)} />;
+export function IncomeDesignExplorer({ model }: { model: IncomeModel }) {
+  return <Explorer model={model} />;
 }

@@ -9,9 +9,24 @@
 import type { Reliability, Sector, Verdict } from "./types";
 import type { ScoredCompany } from "./score";
 
-export type SortKey = "final" | "dividendYield" | "totalShareholderYield" | "growth2027" | "pbr" | "roe" | "penalty";
+export type SortKey =
+  | "final"
+  | "autoYield"
+  | "autoPbr"
+  | "autoGrowth"
+  | "autoMarketCap"
+  | "dividendYield"
+  | "totalShareholderYield"
+  | "growth2027"
+  | "pbr"
+  | "roe"
+  | "penalty";
 export const SORT_LABELS: Record<SortKey, string> = {
   final: "최종점수",
+  autoYield: "배당수익률 최근 결산(자동)",
+  autoPbr: "PBR(자동)",
+  autoGrowth: "차년 EPS 성장(자동)",
+  autoMarketCap: "시가총액(자동)",
   dividendYield: "현금배당수익률(E)",
   totalShareholderYield: "총주주환원",
   growth2027: "2027 성장률(E)",
@@ -51,6 +66,14 @@ export function sortValue(s: ScoredCompany, key: SortKey): number | null {
       return s.final;
     case "penalty":
       return s.penalty;
+    case "autoYield":
+      return s.company.auto?.dividendYieldTrailing ?? null;
+    case "autoPbr":
+      return s.company.auto?.pbr ?? null;
+    case "autoGrowth":
+      return s.company.auto?.epsGrowthNext ?? null;
+    case "autoMarketCap":
+      return s.company.auto?.marketCapEok ?? null;
     default:
       return s.company[key];
   }

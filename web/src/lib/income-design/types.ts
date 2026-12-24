@@ -71,8 +71,31 @@ export interface RiskInput {
   reliability: Reliability;
 }
 
+/**
+ * 시스템이 자동으로 모은 원자료(S1 · 볼트 `fetch-income-data.py` · 2026-12-24).
+ * ⚠ 엑셀 입력값과 섞지 않는다 — 같은 이름의 값이라도 기준이 다르다(배당수익률: 여기는 **최근 결산**, 엑셀은 2027E).
+ * 단위: 수익률·비율은 소수(0.035 = 3.5%), 금액은 억원, 수급은 백만원.
+ */
+export interface AutoMetrics {
+  price: number | null;
+  priceAsOf: string | null;
+  marketCapEok: number | null;
+  tradingValueEok: number | null;
+  per: number | null;
+  fper: number | null;
+  pbr: number | null;
+  dividendYieldTrailing: number | null;
+  dpsTrailing: number | null;
+  epsGrowthNext: number | null;
+  /** 외국인·기관 20영업일 순매수(백만원) */
+  flow20: { foreignM: number | null; instM: number | null; from: string | null; to: string | null } | null;
+  errors: string[];
+}
+
 export interface Company {
   name: string;
+  /** 자동 수집 원자료 — 아직 수집 전이면 없다 */
+  auto?: AutoMetrics | null;
   stockCode: string | null;
   sector: Sector;
   coreBusiness: string | null;
@@ -162,7 +185,17 @@ export interface GrowthScenarioInput {
 }
 
 export interface IncomeModel {
-  meta: { modelAsOf: string; sourceFile: string; sha256: string; convertedAt: string; companyCount: number };
+  meta: {
+    modelAsOf: string;
+    sourceFile: string;
+    sha256: string;
+    convertedAt: string;
+    companyCount: number;
+    /** D1에서 읽었을 때: 배치 실행 id · 적재 시각 · 자동 수집 시각 */
+    runId?: string;
+    collectedAt?: string;
+    autoFetchedAt?: string | null;
+  };
   weights: Weights;
   params: ModelParams;
   companies: Company[];

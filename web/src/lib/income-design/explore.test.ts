@@ -81,6 +81,16 @@ describe("후보 탐색 — 정렬", () => {
   });
 });
 
+describe("후보 탐색 — 자동 수집 값 정렬", () => {
+  it("auto 가 없는 종목은 맨 뒤", () => {
+    const withAuto = all.map((s, i) => ({
+      ...s,
+      company: { ...s.company, auto: i === 1 ? null : ({ dividendYieldTrailing: 0.01 * (i + 1), errors: [] } as never) },
+    }));
+    expect(explore(withAuto, DEFAULT_FILTER, "autoYield", true).rows.map((s) => s.company.name)).toEqual(["라", "다", "가", "나"]);
+  });
+});
+
 describe("판정 개수", () => {
   it("네 판정을 빠짐없이 센다", () => {
     const v = verdictCounts(all);
