@@ -28,6 +28,8 @@ const MENU = [
   { href: "/admin", label: "대시보드", icon: LayoutIcon, exact: true },
   { href: "/admin/model-portfolio", label: "대표 포트폴리오", icon: BriefcaseIcon },
   { href: "/admin/journal", label: "투자일지 · 계좌", icon: ClockIcon },
+  // 배당주 인컴 설계(2026-12-24 · 관리자 전용 · muse 엑셀) — 공개 여부는 운영자 결정 전.
+  { href: "/admin/income-design", label: "배당주 인컴 설계", icon: BriefcaseIcon },
   { href: "/admin/analytics", label: "화면 통계", icon: BarChartIcon },
   { href: "/admin/macro", label: "거시 지표", icon: BarChartIcon },
   // 일정이 다음에 쓸 글을 알려 준다 — 콘텐츠 파이프라인이다.

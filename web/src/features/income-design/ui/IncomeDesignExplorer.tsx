@@ -1,0 +1,435 @@
+"use client";
+
+/**
+ * 배당주 인컴 설계 — 후보 탐색(2번 조각 · 2026-12-24 · 관리자 전용).
+ *
+ * ⚠ 데이터는 **브라우저 안에서만** 읽는다. 운영자가 고른 `model.json`을 서버에 보내지 않고 저장하지도 않는다.
+ *   - 공개 저장소라 JSON을 번들·저장소에 넣을 수 없고(.gitignore), 운영 반영 경로(D1 업로드)는 5번 조각이다.
+ *   - 그래서 로컬과 운영에서 **같은 경로**로 동작한다(로컬 파일 폴백 같은 갈림길을 만들지 않는다 — 지침 3).
+ * ⚠ 계산은 전부 `lib/income-design`이 한다. 이 파일은 보여 주기만 한다.
+ */
+import { useMemo, useState } from "react";
+import { Card, CardTitle, EmptyState } from "@/components/ui/Card";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { cx } from "@/lib/format";
+import type { IncomeModel, Reliability, Sector, Verdict } from "@/lib/income-design/types";
+import { SCORE_KEYS, SCORE_LABELS, SECTORS } from "@/lib/income-design/types";
+import { scoreAll, flowVerdict, type ScoredCompany } from "@/lib/income-design/score";
+import { validateModel } from "@/lib/income-design/validate";
+import { DEFAULT_FILTER, SORT_LABELS, explore, verdictCounts, type ExploreFilter, type SortKey } from "@/lib/income-design/explore";
+
+const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
+const RELIABILITIES: Reliability[] = ["높음", "보통", "낮음"];
+const VERDICT_TONE: Record<Verdict, BadgeTone> = { "핵심 후보": "gold", 통과: "emerald", 주의: "warn", 제외: "danger" };
+const RELIABILITY_TONE: Record<Reliability, BadgeTone> = { 높음: "emerald", 보통: "neutral", 낮음: "warn" };
+
+/** 소수 → %. 미확인은 「—」(0%로 보이지 않게). */
+function pct(v: number | null, digits = 1) {
+  return v === null ? "—" : `${(v * 100).toFixed(digits)}%`;
+}
+function num(v: number | null, digits = 2) {
+  return v === null ? "—" : v.toFixed(digits);
+}
+
+function Missing({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="text-gray-600" title="미확인(빈칸) — 0이 아닙니다">
+      {children}
+    </span>
+  );
+}
+
+function Cell({ v, text, estimate }: { v: number | null; text: string; estimate?: boolean }) {
+  if (v === null) return <Missing>—</Missing>;
+  return (
+    <span>
+      {text}
+      {estimate && <sup className="ml-0.5 text-[9px] text-sky-400" title="추정치(E)">E</sup>}
+    </span>
+  );
+}
+
+function ToggleChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T[];
+  onChange: (v: T[]) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[11px] text-muted w-14 shrink-0">{label}</span>
+      {options.map((o) => {
+        const on = value.includes(o);
+        return (
+          <button
+            key={o}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
+            className={cx(
+              "px-2 py-0.5 rounded-md border text-[11px] leading-5",
+              on ? "bg-gold-500/15 text-gold-400 border-gold-500/40" : "text-gray-400 border-border hover:border-gold-600/40",
+            )}
+          >
+            {o}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Loader({ onLoaded }: { onLoaded: (m: IncomeModel, fileName: string) => void }) {
+  const [errors, setErrors] = useState<string[]>([]);
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setErrors([]);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await f.text());
+    } catch (err) {
+      console.error("[income-design] JSON 해석 실패", err);
+      setErrors([`JSON으로 읽을 수 없습니다: ${err instanceof Error ? err.message : String(err)}`]);
+      return;
+    }
+    const r = validateModel(raw);
+    if (!r.ok) {
+      console.error("[income-design] 모델 검증 실패", r.errors);
+      setErrors(r.errors);
+      return;
+    }
+    // 엑셀 계산값(excel)은 대조 전용이다 — 화면 상태에 들고 있지 않는다.
+    const { excel: _excel, ...model } = r.model;
+    void _excel;
+    onLoaded(model as IncomeModel, f.name);
+  }
+  return (
+    <Card>
+      <CardTitle>모델 파일 열기</CardTitle>
+      <p className="text-[13px] text-muted leading-relaxed">
+        <code className="text-gray-300">web/data/income-design/model.json</code>을 고르세요(변환:{" "}
+        <code className="text-gray-300">python scripts/income-design/xlsx_to_json.py</code>).
+        <br />
+        파일은 <strong className="text-gray-300">이 브라우저 안에서만</strong> 읽고 서버에 올리지 않습니다. 새로고침하면 다시 골라야 합니다.
+      </p>
+      <input
+        type="file"
+        accept=".json,application/json"
+        onChange={onFile}
+        className="mt-4 block text-[13px] text-gray-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border file:border-border file:bg-ink/5 file:text-gray-200"
+      />
+      {errors.length > 0 && (
+        <div role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+          <p className="text-[13px] font-medium text-red-300">읽지 못했습니다 — {errors.length}건</p>
+          <ul className="mt-1.5 list-disc pl-5 text-[12px] text-red-200/90 space-y-0.5 max-h-60 overflow-auto">
+            {errors.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Detail({ s }: { s: ScoredCompany }) {
+  const c = s.company;
+  const r = c.risk;
+  return (
+    <div className="grid gap-4 md:grid-cols-3 text-[12px] leading-relaxed">
+      <div>
+        <p className="text-muted mb-1.5">항목 점수(0~100 입력값)</p>
+        <ul className="space-y-0.5">
+          {SCORE_KEYS.map((k) => (
+            <li key={k} className="flex justify-between gap-3">
+              <span className="text-gray-400">{SCORE_LABELS[k]}</span>
+              <span className="tabular-nums text-gray-200">
+                {s.scores[k]}
+                {k === "flow" && s.flowScoreImputed && <span className="ml-1 text-yellow-400" title="미확인 → 중립 60">중립</span>}
+              </span>
+            </li>
+          ))}
+          <li className="flex justify-between gap-3 border-t border-border pt-1 mt-1">
+            <span className="text-gray-400">가중점수 − 감점</span>
+            <span className="tabular-nums text-gray-200">
+              {s.weighted.toFixed(2)} − {s.penalty.toFixed(1)} = {s.final.toFixed(2)}
+            </span>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <p className="text-muted mb-1.5">레드플래그 {s.flags.length ? `${s.flags.length}건` : "없음"}</p>
+        {s.flags.length > 0 && (
+          <ul className="space-y-0.5">
+            {s.flags.map((f) => (
+              <li key={f.key} className="flex justify-between gap-3">
+                <span className="text-gray-300">{f.label}</span>
+                <span className="tabular-nums text-red-300">−{f.points}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-muted mt-3 mb-1">수급(20일)</p>
+        <p className="text-gray-300">{flowVerdict(r.foreign20d, r.inst20d)}</p>
+        <p className="text-muted mt-3 mb-1">자사주</p>
+        <p className="text-gray-300">
+          {r.buybackType ?? "미확인"}
+          {r.buybackType === "보유 자사주 소각" && <span className="text-yellow-400"> · 새 매수 수요 아님</span>}
+          {r.newBuybackEok !== null && ` · 신규 ${r.newBuybackEok.toLocaleString()}억`}
+          {r.cancelStatus && ` · 소각 ${r.cancelStatus}`}
+        </p>
+      </div>
+      <div>
+        {c.stabilityNote && <p><span className="text-muted">안정성 </span><span className="text-gray-300">{c.stabilityNote}</span></p>}
+        {c.valueUpNote && <p><span className="text-muted">밸류업 </span><span className="text-gray-300">{c.valueUpNote}</span></p>}
+        {c.riskNote && <p><span className="text-muted">위험 </span><span className="text-gray-300">{c.riskNote}</span></p>}
+        {r.earningsNote && <p><span className="text-muted">실적·이벤트 </span><span className="text-gray-300">{r.earningsNote}</span></p>}
+        <p className="mt-2 text-muted">
+          기준 {c.asOfNote ?? "미확인"} · 위험 기준일 {r.riskAsOf ?? "미확인"}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-x-3">
+          {c.sourceUrl ? <a className="text-sky-400 hover:underline" href={c.sourceUrl} target="_blank" rel="noopener noreferrer">출처</a> : <Missing>출처 없음</Missing>}
+          {r.riskSourceUrl && <a className="text-sky-400 hover:underline" href={r.riskSourceUrl} target="_blank" rel="noopener noreferrer">위험 출처</a>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Explorer({ model, fileName, onReset }: { model: IncomeModel; fileName: string; onReset: () => void }) {
+  const scored = useMemo(() => scoreAll(model.companies, { weights: model.weights, params: model.params }), [model]);
+  const counts = useMemo(() => verdictCounts(scored), [scored]);
+  const relCounts = useMemo(() => {
+    const o: Record<Reliability, number> = { 높음: 0, 보통: 0, 낮음: 0 };
+    for (const s of scored) o[s.reliability]++;
+    return o;
+  }, [scored]);
+
+  const [filter, setFilter] = useState<ExploreFilter>(DEFAULT_FILTER);
+  const [sort, setSort] = useState<SortKey>("final");
+  const [desc, setDesc] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
+  const result = useMemo(() => explore(scored, filter, sort, desc), [scored, filter, sort, desc]);
+  const set = (p: Partial<ExploreFilter>) => setFilter((f) => ({ ...f, ...p }));
+  const lowShare = relCounts["낮음"] / scored.length;
+
+  return (
+    <div className="space-y-5">
+      {/* 앞줄: 기준일 · 판정 분포 · 신뢰도 — 표를 읽기 전에 「이 숫자를 얼마나 믿을지」를 먼저 본다 */}
+      <Card padding="p-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+          <span className="text-gray-300">
+            기준일 <strong className="text-ink">{model.meta.modelAsOf}</strong> · {scored.length}개
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {VERDICTS.map((v) => (
+              <Badge key={v} tone={VERDICT_TONE[v]}>
+                {v} {counts[v]}
+              </Badge>
+            ))}
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {RELIABILITIES.map((r) => (
+              <Badge key={r} tone={RELIABILITY_TONE[r]}>
+                신뢰도 {r} {relCounts[r]}
+              </Badge>
+            ))}
+          </span>
+          <span className="ml-auto text-[11px] text-muted">
+            {fileName} · {model.meta.sha256.slice(0, 10)}…{" "}
+            <button type="button" onClick={onReset} className="ml-2 text-sky-400 hover:underline">
+              다른 파일
+            </button>
+          </span>
+        </div>
+        {lowShare >= 0.5 && (
+          <p className="mt-3 text-[12px] text-yellow-300/90">
+            ⚠ 신뢰도 「낮음」이 {relCounts["낮음"]}개({Math.round(lowShare * 100)}%)입니다. 점수는 공개 지표와 정성 판단을 합친 입력값이고,
+            빈칸(—)은 0이 아니라 미확인입니다.
+          </p>
+        )}
+      </Card>
+
+      <Card padding="p-4">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="search"
+              value={filter.query}
+              onChange={(e) => set({ query: e.target.value })}
+              placeholder="기업명·핵심사업"
+              aria-label="기업명·핵심사업 검색"
+              className="w-48 rounded-lg border border-border bg-transparent px-2.5 py-1 text-[13px] text-gray-200"
+            />
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-400">
+              현금배당 ≥
+              <select
+                value={filter.minYield ?? ""}
+                onChange={(e) => set({ minYield: e.target.value === "" ? null : Number(e.target.value) })}
+                className="rounded-md border border-border bg-card px-1.5 py-0.5 text-gray-200"
+              >
+                <option value="">제한 없음</option>
+                {[0.03, 0.04, 0.05, 0.06].map((v) => (
+                  <option key={v} value={v}>
+                    {v * 100}%{v === model.params.cashYieldHurdle ? " (허들)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filter.minYield !== null && (
+              <label className="flex items-center gap-1.5 text-[12px] text-gray-400">
+                <input type="checkbox" checked={filter.includeUnknownYield} onChange={(e) => set({ includeUnknownYield: e.target.checked })} />
+                수익률 미확인도 보기
+              </label>
+            )}
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-400">
+              최종점수 ≥
+              <select
+                value={filter.minFinal ?? ""}
+                onChange={(e) => set({ minFinal: e.target.value === "" ? null : Number(e.target.value) })}
+                className="rounded-md border border-border bg-card px-1.5 py-0.5 text-gray-200"
+              >
+                <option value="">제한 없음</option>
+                <option value={model.params.cautionMin}>{model.params.cautionMin} (주의 이상)</option>
+                <option value={model.params.passMin}>{model.params.passMin} (통과 이상)</option>
+                <option value={model.params.coreMin}>{model.params.coreMin} (핵심 후보)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-400">
+              <input type="checkbox" checked={filter.noFlags} onChange={(e) => set({ noFlags: e.target.checked })} />
+              레드플래그 없는 것만
+            </label>
+          </div>
+          <ToggleChips<Sector> label="섹터" options={SECTORS} value={filter.sectors} onChange={(v) => set({ sectors: v })} />
+          <ToggleChips<Verdict> label="판정" options={VERDICTS} value={filter.verdicts} onChange={(v) => set({ verdicts: v })} />
+          <ToggleChips<Reliability> label="신뢰도" options={RELIABILITIES} value={filter.reliabilities} onChange={(v) => set({ reliabilities: v })} />
+          <div className="flex flex-wrap items-center gap-3 text-[12px] text-gray-400">
+            <label className="flex items-center gap-1.5">
+              정렬
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded-md border border-border bg-card px-1.5 py-0.5 text-gray-200">
+                {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SORT_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={() => setDesc((d) => !d)} className="rounded-md border border-border px-2 py-0.5 text-gray-300">
+              {desc ? "높은 순 ↓" : "낮은 순 ↑"}
+            </button>
+            <span className="text-muted">미확인(—)은 어느 순서든 맨 뒤</span>
+            <button type="button" onClick={() => setFilter(DEFAULT_FILTER)} className="ml-auto text-sky-400 hover:underline">
+              필터 초기화
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      <p className="text-[12px] text-muted">
+        {result.rows.length}개 / {result.total}개
+        {filter.minYield !== null && result.unknownYield > 0 && (
+          <>
+            {" "}· 수익률 미확인 {result.unknownYield}개{" "}
+            {result.hiddenUnknownYield > 0 ? <span className="text-yellow-400">숨김</span> : "포함(판단 불가)"}
+          </>
+        )}
+      </p>
+
+      {result.rows.length === 0 ? (
+        <EmptyState title="조건에 맞는 후보가 없습니다" description="필터를 풀어 보세요." />
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-border">
+          <table className="w-full min-w-[860px] text-[12px]">
+            <thead className="bg-ink/5 text-muted">
+              <tr className="text-left">
+                <th className="px-3 py-2 font-medium">순위</th>
+                <th className="px-3 py-2 font-medium">기업</th>
+                <th className="px-3 py-2 font-medium text-right">최종</th>
+                <th className="px-3 py-2 font-medium">판정</th>
+                <th className="px-3 py-2 font-medium text-right">현금배당</th>
+                <th className="px-3 py-2 font-medium text-right">총환원</th>
+                <th className="px-3 py-2 font-medium text-right">27 성장</th>
+                <th className="px-3 py-2 font-medium text-right">PBR</th>
+                <th className="px-3 py-2 font-medium text-right">ROE</th>
+                <th className="px-3 py-2 font-medium text-right">감점</th>
+                <th className="px-3 py-2 font-medium">신뢰도</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map((s) => {
+                const c = s.company;
+                const isOpen = open === c.name;
+                return [
+                  <tr
+                    key={c.name}
+                    onClick={() => setOpen(isOpen ? null : c.name)}
+                    className={cx("border-t border-border cursor-pointer hover:bg-cardHover", isOpen && "bg-cardHover")}
+                  >
+                    <td className="px-3 py-2 tabular-nums text-gray-400">
+                      {s.rank}
+                      <span className="text-[10px] text-gray-600"> · 섹터 {s.sectorRank}</span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <button type="button" aria-expanded={isOpen} className="text-left">
+                        <span className="text-gray-100 font-medium">{c.name}</span>
+                        <span className="block text-[10px] text-muted">{c.sector}</span>
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-ink font-semibold">{s.final.toFixed(2)}</td>
+                    <td className="px-3 py-2">
+                      <Badge tone={VERDICT_TONE[s.verdict]}>{s.verdict}</Badge>
+                    </td>
+                    <td className={cx("px-3 py-2 text-right tabular-nums", s.hurdle === "충족" && "text-gold-400")}>
+                      <Cell v={c.dividendYield} text={pct(c.dividendYield)} estimate />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      <Cell v={c.totalShareholderYield} text={pct(c.totalShareholderYield)} />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      <Cell v={c.growth2027} text={pct(c.growth2027)} estimate />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      <Cell v={c.pbr} text={num(c.pbr)} />
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      <Cell v={c.roe} text={pct(c.roe)} />
+                    </td>
+                    <td className={cx("px-3 py-2 text-right tabular-nums", s.penalty > 0 ? "text-red-300" : "text-gray-600")}>
+                      {s.penalty > 0 ? `−${s.penalty.toFixed(1)}` : "0"}
+                    </td>
+                    <td className="px-3 py-2">
+                      <Badge tone={RELIABILITY_TONE[s.reliability]}>{s.reliability}</Badge>
+                    </td>
+                  </tr>,
+                  isOpen && (
+                    <tr key={`${c.name}-detail`} className="bg-cardHover/60">
+                      <td colSpan={11} className="px-4 py-4">
+                        <Detail s={s} />
+                      </td>
+                    </tr>
+                  ),
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-[11px] text-muted leading-relaxed">
+        E = 추정치. 현금배당 금색 = 허들 {pct(model.params.cashYieldHurdle, 0)} 이상. 점수는 엑셀 「모델_가중치」와 같은 식으로 다시 계산한 값이다(대조:
+        scripts/income-design/verify.ts). 관리자 검토용 — 공개 여부와 표현은 따로 정한다.
+      </p>
+    </div>
+  );
+}
+
+export function IncomeDesignExplorer() {
+  const [loaded, setLoaded] = useState<{ model: IncomeModel; fileName: string } | null>(null);
+  if (!loaded) return <Loader onLoaded={(model, fileName) => setLoaded({ model, fileName })} />;
+  return <Explorer model={loaded.model} fileName={loaded.fileName} onReset={() => setLoaded(null)} />;
+}
