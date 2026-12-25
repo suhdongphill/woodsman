@@ -11,6 +11,8 @@
  */
 import { AI_PROVIDERS } from "@/lib/ai/catalog";
 import type { ProviderUsage } from "@/lib/ai/routing";
+import { usageMonth, usedInMonth } from "@/lib/ai/usage-month";
+import { ADD_USAGE_SQL } from "@/lib/ai/usage-sql";
 import { execute, queryAll, queryOne, toBool } from "@/lib/d1";
 
 export type AiConfigRow = {
@@ -33,6 +35,7 @@ type ProviderRow = {
   enabled: number | boolean;
   monthlyTokenCap: number | null;
   tokensUsedThisMonth: number;
+  usageMonth: string | null;
 };
 
 /**
@@ -43,20 +46,21 @@ export async function loadProviderUsage(): Promise<ProviderUsage[]> {
   let rows: ProviderRow[] = [];
   try {
     rows = await queryAll<ProviderRow>(
-      `SELECT apiKeyEnv, enabled, monthlyTokenCap, tokensUsedThisMonth FROM AiProvider`,
+      `SELECT apiKeyEnv, enabled, monthlyTokenCap, tokensUsedThisMonth, usageMonth FROM AiProvider`,
     );
   } catch (error) {
     // ⚠ 조용히 넘어가지 않는다. "설정이 비어 있음"과 "읽지 못함"은 다른 상태다.
     console.error("[ai-repo] AiProvider 조회 실패 — 카탈로그 기본값으로 동작합니다.", error);
   }
 
+  const month = usageMonth();
   const byEnv = new Map(rows.map((r) => [r.apiKeyEnv, r]));
   return AI_PROVIDERS.map((p) => {
     const row = byEnv.get(p.apiKeyEnv);
     return {
       providerId: p.id,
       enabled: row ? toBool(row.enabled) : true,
-      tokensUsedThisMonth: row?.tokensUsedThisMonth ?? 0,
+      tokensUsedThisMonth: row ? usedInMonth(row, month) : 0,
       monthlyTokenCap: row?.monthlyTokenCap ?? null,
     };
   });
@@ -64,15 +68,16 @@ export async function loadProviderUsage(): Promise<ProviderUsage[]> {
 
 export async function loadAiConfig(): Promise<AiConfigRow> {
   try {
-    const row = await queryOne<AiConfigRow>(
-      `SELECT allowedRole, cacheTtlHours, globalMonthlyTokenCap, tokensUsedThisMonth
+    const row = await queryOne<AiConfigRow & { usageMonth: string | null }>(
+      `SELECT allowedRole, cacheTtlHours, globalMonthlyTokenCap, tokensUsedThisMonth, usageMonth
          FROM AiConfig WHERE id = 'singleton'`,
     );
     if (!row) {
       console.error("[ai-repo] AiConfig 행이 없습니다 — 시드를 실행하세요. 기본값으로 동작합니다.");
       return FALLBACK_CONFIG;
     }
-    return row;
+    const { usageMonth: month, ...config } = row;
+    return { ...config, tokensUsedThisMonth: usedInMonth({ ...config, usageMonth: month }, usageMonth()) };
   } catch (error) {
     console.error("[ai-repo] AiConfig 조회 실패 — 기본값으로 동작합니다.", error);
     return FALLBACK_CONFIG;
@@ -98,22 +103,31 @@ export async function setProviderEnabled(apiKeyEnv: string, enabled: boolean): P
  */
 export async function recordAiUsage(apiKeyEnv: string, tokens: number): Promise<void> {
   if (!Number.isFinite(tokens) || tokens <= 0) return;
-  const now = new Date().toISOString();
+  const now = new Date();
+  const month = usageMonth(now);
+  const n = Math.round(tokens);
+  const values = [month, n, n, month, now.toISOString()];
 
   try {
     await execute(
-      `UPDATE AiProvider SET tokensUsedThisMonth = tokensUsedThisMonth + ?, updatedAt = ?
-        WHERE apiKeyEnv = ?`,
-      [Math.round(tokens), now, apiKeyEnv],
+      `${ADD_USAGE_SQL("AiProvider")} WHERE apiKeyEnv = ?`,
+      [...values, apiKeyEnv],
     );
     await execute(
-      `UPDATE AiConfig SET tokensUsedThisMonth = tokensUsedThisMonth + ?, updatedAt = ?
-        WHERE id = 'singleton'`,
-      [Math.round(tokens), now],
+      `${ADD_USAGE_SQL("AiConfig")} WHERE id = 'singleton'`,
+      values,
     );
   } catch (error) {
     console.error("[ai-repo] 사용량 기록 실패 — 상한이 헐거워집니다.", error);
   }
+}
+
+/** 사이트 전체 월 상한. ⚠ 무제한(null)이 없다 — 검증은 `parseGlobalCap`. */
+export async function setGlobalCap(cap: number): Promise<void> {
+  await execute(`UPDATE AiConfig SET globalMonthlyTokenCap = ?, updatedAt = ? WHERE id = 'singleton'`, [
+    cap,
+    new Date().toISOString(),
+  ]);
 }
 
 /** 월 토큰 상한. null이면 무제한 — ⚠ 유료 제공자에는 쓰지 않는다. */

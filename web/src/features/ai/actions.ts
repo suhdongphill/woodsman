@@ -11,9 +11,10 @@
  * 그 외 조작할 수 있는 것은 **켜고 끄기와 월 상한**뿐이다.
  */
 import { revalidatePath } from "next/cache";
-import { setProviderCap, setProviderEnabled } from "./repository";
+import { setGlobalCap, setProviderCap, setProviderEnabled } from "./repository";
 import { deleteApiKey, isStoredKeyName, saveApiKey } from "./credentials";
 import { setTaskMode } from "./repository";
+import { parseGlobalCap } from "@/lib/ai/usage-month";
 import { PERSONAS, type AiTask } from "@/lib/ai/persona";
 import { allApiKeyEnvNames } from "@/lib/ai/catalog";
 import { recordAdminLog } from "@/features/admin-log/repository";
@@ -55,6 +56,22 @@ export async function updateCapAction(formData: FormData): Promise<void> {
   }
 
   await setProviderCap(apiKeyEnv, cap);
+  revalidatePath("/admin/ai");
+}
+
+/** 사이트 전체 월 상한 — 유료 AI를 한꺼번에 잠그는 마지막 장치라 바꾼 기록을 남긴다. */
+export async function updateGlobalCapAction(formData: FormData): Promise<void> {
+  const admin = await requireAdmin("/admin/ai");
+  const parsed = parseGlobalCap(String(formData.get("cap") ?? ""));
+  if (!parsed.ok) throw new Error(parsed.error);
+
+  await setGlobalCap(parsed.cap);
+  await recordAdminLog({
+    actor: admin.email ?? null,
+    action: "ai.global-cap",
+    target: "AiConfig",
+    summary: `사이트 전체 월 상한 ${parsed.cap.toLocaleString()} 토큰`,
+  });
   revalidatePath("/admin/ai");
 }
 

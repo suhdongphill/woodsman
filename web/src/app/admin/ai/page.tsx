@@ -5,6 +5,7 @@ import { KnowledgePanel } from "@/features/ai/ui/KnowledgePanel";
 import { ProviderTable } from "@/features/ai/ui/ProviderTable";
 import { TaskRouting } from "@/features/ai/ui/TaskRouting";
 import { KeySetupGuide } from "@/features/ai/ui/KeySetupGuide";
+import { updateGlobalCapAction } from "@/features/ai/actions";
 import { loadAiConfig, loadProviderUsage, loadTaskModes } from "@/features/ai/repository";
 import { credentialStatuses, masterKeyStatus } from "@/features/ai/credentials";
 import { AI_PROVIDERS } from "@/lib/ai/catalog";
@@ -89,7 +90,28 @@ export default async function AdminAiPage() {
           <p className="mt-1.5 text-[11px] text-gray-600">
             초과하면 <strong className="text-gray-400">유료 제공자가 후보에서 빠집니다.</strong>{" "}
             무료는 계속 돕니다.
+            매달 1일(한국 시간) 0부터 다시 셉니다.
           </p>
+          <form action={updateGlobalCapAction} className="mt-2 flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-[11px] text-muted">
+              전체 상한
+              <input
+                type="number"
+                name="cap"
+                required
+                min={0}
+                step={1}
+                defaultValue={config.globalMonthlyTokenCap}
+                className="w-28 rounded-lg border border-border bg-bg px-2 py-1 text-right text-[11.5px] text-ink"
+              />
+            </label>
+            <button
+              type="submit"
+              className="shrink-0 whitespace-nowrap rounded-lg border border-border px-2 py-1 text-[11px] text-gray-400 transition-colors hover:border-gold-600/50 hover:text-ink"
+            >
+              저장
+            </button>
+          </form>
         </Card>
 
         <Card>
