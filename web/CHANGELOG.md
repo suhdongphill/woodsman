@@ -10,6 +10,28 @@
 
 ---
 
+## 2026-12-25 (15) — 공개 화면이 간헐적으로 500을 내던 원인(D1 과부하) 수정: 최근값 쿼리가 표를 훑지 않게
+
+### 무슨 일
+- (14) 배포 뒤 점검에서 `/macro`·`/portfolio`·`/insights`·`/stocks`가 500. 혼자 열면 200, 12개 화면을 동시에 열면 36번 중 7번이 500이었다.
+- 서버 기록(`wrangler tail`) 원문: `D1 DB is overloaded. Too many resources consumed within a 10 second window.` (14)의 변경은 관리자 화면뿐이라 원인이 아니다.
+
+### 원인 (운영 `d1 insights` · 최근 1일)
+- `loadRecentPoints`의 `ROW_NUMBER() OVER (PARTITION BY …)` — 1회 120만 행 · 평균 826ms · 243회 · 합 200.6초. 두 번째는 `loadSeriesMeta` 43.1초(30만 행 · 118ms).
+
+### 무엇을
+- `lib/macro/recent-sql.ts` 신규(+테스트): 계열 이름만 색인으로 건너뛰며 찾고, 계열마다 N번째 최근 날짜부터만 읽는다. `loadRecentPoints`·`loadMaxDates`가 쓴다. 스키마 변경 없음.
+
+### 확인 (배포 전 · 운영 자료로 옛 SQL과 대조)
+- 코드가 만드는 실제 SQL: 2,047행 해시 동일 · 읽은 행 1,204,708 → 7,411 · 1,264ms → 11ms. 마지막 날짜: 140계열 해시 동일 · 300,630 → 563행.
+- typecheck · lint · test(2181) · build 종료코드 0.
+
+### 배포 전 가설
+- 같은 조건(12개 화면 동시 · 3번)에서 500이 0번. 화면의 숫자는 하나도 바뀌지 않는다.
+- ⚠ 남은 것: `loadSeriesMeta`(MAX(updatedAt))는 아직 30만 행을 훑는다. 색인 (seriesKey, updatedAt)이 필요해 다음 배포로 나눈다. DB 오류 때 500 대신 무엇을 보일지도 따로 정한다.
+
+---
+
 ## 2026-12-25 (14) — 금융지주 건전성 수집: 자본비율 · 보통주자본비율 · 부실채권 비율(DART 원문)
 
 ### 왜

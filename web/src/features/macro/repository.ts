@@ -15,7 +15,8 @@
  */
 import { execute, getD1, queryAll, queryOne, type D1Statement } from "@/lib/d1";
 import { MACRO_INDICATORS } from "@/lib/macro/catalog";
-import { BASE_POINTS, pointsNeededBySeries } from "@/lib/macro/window";
+import { MAX_DATES_SQL, recentPointsSql } from "@/lib/macro/recent-sql";
+import { pointsNeededBySeries } from "@/lib/macro/window";
 import type { SeriesPoint } from "@/lib/macro/series";
 import { diffObservations, type ObservationOrigin } from "@/lib/macro/vintage";
 import { seoulDay } from "@/lib/kst";
@@ -109,41 +110,14 @@ export async function loadSeriesMeta(): Promise<Map<string, SeriesMeta>> {
  *   지표 넷이 원자료를 다 갖고도 화면에서 「미수집」이었다. 필요량은 `lib/macro/window.ts`가
  *   카탈로그에서 계산한다(로더에 숫자를 적어 두지 않는다 — 지표를 붙이는 사람이 여기를 같이
  *   고쳐야 한다는 걸 기억해야 하면, 같은 종류로 또 막힌다).
- * ⚠ 필요량이 같은 계열끼리 묶어 `CASE`로 넣는다 — 계열마다 한 쌍씩 바인딩하면 D1의 파라미터
- *   한도에 걸린다.
+ * ⚠ 필요량이 같은 계열끼리 묶어 넣는다 — 계열마다 한 쌍씩 바인딩하면 D1의 파라미터 한도에 걸린다.
+ * ⚠ SQL은 `lib/macro/recent-sql.ts` — 표 전체를 훑지 않게 짰다(이유는 그 파일 머리).
  */
 export async function loadRecentPoints(
   needBySeries: Map<string, number> = pointsNeededBySeries(MACRO_INDICATORS),
 ): Promise<Map<string, SeriesPoint[]>> {
-  // 기본보다 더 필요한 계열만 모은다(대부분은 기본으로 충분하다).
-  const tiers = new Map<number, string[]>();
-  for (const [key, n] of needBySeries) {
-    if (n <= BASE_POINTS) continue;
-    const list = tiers.get(n) ?? [];
-    list.push(key);
-    tiers.set(n, list);
-  }
-
-  const params: (string | number)[] = [];
-  // 큰 요구부터 — 한 계열이 두 칸에 들어갈 일은 없지만, 순서가 결과를 바꾸지 않게 고정해 둔다.
-  const whens = [...tiers.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([n, keys]) => {
-      params.push(...keys, n);
-      return `WHEN seriesKey IN (${keys.map(() => "?").join(", ")}) THEN ?`;
-    });
-  params.push(BASE_POINTS);
-  // ⚠ 더 필요한 계열이 하나도 없으면 `CASE ELSE ?`가 되어 SQL이 깨진다 — 그때는 단순 비교로.
-  const limit = whens.length > 0 ? `CASE ${whens.join(" ")} ELSE ? END` : "?";
-
-  const rows = await queryAll<{ seriesKey: string; date: string; value: number }>(
-    `SELECT seriesKey, date, value FROM (
-       SELECT seriesKey, date, value,
-              ROW_NUMBER() OVER (PARTITION BY seriesKey ORDER BY date DESC) AS rn
-         FROM MacroPoint
-     ) WHERE rn <= ${limit} ORDER BY seriesKey ASC, date ASC`,
-    params,
-  );
+  const { sql, params } = recentPointsSql(needBySeries);
+  const rows = await queryAll<{ seriesKey: string; date: string; value: number }>(sql, params);
 
   const out = new Map<string, SeriesPoint[]>();
   for (const r of rows) {
@@ -189,7 +163,7 @@ export async function loadSeriesMany(
  */
 export async function loadMaxDates(): Promise<Map<string, string>> {
   const rows = await queryAll<{ seriesKey: string; maxDate: string }>(
-    `SELECT seriesKey, MAX(date) AS maxDate FROM MacroPoint GROUP BY seriesKey`,
+    MAX_DATES_SQL,
   );
   return new Map(rows.map((r) => [r.seriesKey, dayOf(r.maxDate)]));
 }
