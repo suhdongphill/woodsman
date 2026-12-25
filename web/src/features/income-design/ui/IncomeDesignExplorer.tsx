@@ -48,6 +48,7 @@ import {
   weaknesses,
 } from "@/lib/income-design/weakness";
 import { PickStar } from "./PickStar";
+import { PortfolioPicker } from "./PortfolioPicker";
 
 const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
 const RELIABILITIES: Reliability[] = ["높음", "보통", "낮음"];
@@ -520,26 +521,31 @@ function Detail({ s }: { s: ScoredCompany }) {
   );
 }
 
+function scoreModel(model: IncomeModel, picks: IncomePick[] | null): ScoredCompany[] {
+  const opt = { weights: model.weights, params: model.params };
+  const auto = autoScoreAll(model.companies, opt);
+  const codes = new Set(picks?.map((p) => p.stockCode));
+  return scoreAll(model.companies, opt).map((s) => ({
+    ...s,
+    auto: auto.get(s.company.name),
+    picked: s.company.stockCode !== null && codes.has(s.company.stockCode),
+  }));
+}
+
+const TABS = [
+  { key: "table", label: "후보 살펴보기" },
+  { key: "pick", label: "포트폴리오 고르기" },
+] as const;
+
 function Explorer({
   model,
   picks,
+  scored,
 }: {
   model: IncomeModel;
+  scored: ScoredCompany[];
   picks: IncomePick[] | null;
 }) {
-  const scored = useMemo(
-    () => {
-      const opt = { weights: model.weights, params: model.params };
-      const auto = autoScoreAll(model.companies, opt);
-      const codes = new Set(picks?.map((p) => p.stockCode));
-      return scoreAll(model.companies, opt).map((s) => ({
-        ...s,
-        auto: auto.get(s.company.name),
-        picked: s.company.stockCode !== null && codes.has(s.company.stockCode),
-      }));
-    },
-    [model, picks],
-  );
   const pickedRows = scored.filter((s) => s.picked);
   const orphans = picks ? orphanPicks(picks, model.companies) : [];
   const [pickError, setPickError] = useState<string | null>(null);
@@ -1051,5 +1057,35 @@ export function IncomeDesignExplorer({
   /** null = 읽지 못함(빈 배열 = 관심 없음) */
   picks: IncomePick[] | null;
 }) {
-  return <Explorer model={model} picks={picks} />;
+  const scored = useMemo(() => scoreModel(model, picks), [model, picks]);
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("table");
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-2" role="group" aria-label="화면 고르기">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            aria-pressed={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={cx(
+              "rounded-lg border px-3 py-1.5 text-[13px]",
+              tab === t.key
+                ? "border-gold/60 text-gold"
+                : "border-border text-gray-400 hover:text-gray-200",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {/* 숨기기만 한다 — 오갈 때 거르기·고친 비중이 지워지지 않게 */}
+      <div hidden={tab !== "table"}>
+        <Explorer model={model} picks={picks} scored={scored} />
+      </div>
+      <div hidden={tab !== "pick"}>
+        <PortfolioPicker scored={scored} params={model.params} />
+      </div>
+    </div>
+  );
 }
