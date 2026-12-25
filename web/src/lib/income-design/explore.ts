@@ -12,6 +12,7 @@ import { weaknesses } from "./weakness";
 
 export type SortKey =
   | "final"
+  | "autoFinal"
   | "autoYield"
   | "autoPbr"
   | "autoGrowth"
@@ -26,7 +27,8 @@ export type SortKey =
   | "roe"
   | "penalty";
 export const SORT_LABELS: Record<SortKey, string> = {
-  final: "최종점수",
+  final: "최종점수(엑셀)",
+  autoFinal: "자동 점수",
   autoYield: "배당수익률 최근 결산(자동)",
   autoPbr: "PBR(자동)",
   autoGrowth: "차년 EPS 성장(자동)",
@@ -73,6 +75,9 @@ export function sortValue(s: ScoredCompany, key: SortKey): number | null {
   switch (key) {
     case "final":
       return s.final;
+    case "autoFinal":
+      // 순위 밖(배당 미확인)은 점수가 있어도 맨 뒤로 보낸다
+      return s.auto && s.auto.rank !== null ? s.auto.final : null;
     case "penalty":
       return s.penalty;
     case "autoYield":

@@ -5,7 +5,8 @@
  *
  * ⚠ 데이터는 D1(볼트 배치가 싣는 IncomeRun·IncomeCandidate)에서 서버가 읽어 넘긴다(2026-12-24 A2).
  *   전에는 운영자가 model.json을 골라 브라우저에서 읽었다 — 운영자 「자동으로 분석해서 화면에 보여주는 것」으로 바꿨다.
- * ⚠ 점수·판정은 아직 **조언자(muse) 엑셀의 손점수**로 계산한다 — S3 자동 채점이 대체한다. 화면이 그 사실을 말한다.
+ * ⚠ 점수가 두 벌이다(S3 · 2026-12-25): **자동 점수**(auto-score.ts · 후보군 안 상대 위치)와 **조언자(muse) 엑셀 손점수**.
+ *   판정(핵심 후보·통과…)은 손점수에만 있다 — 경계값이 손점수용이라 자동 점수에 붙이지 않는다.
  *   자동 수집 값(배당 최근 결산·PBR·시총·EPS 성장·수급)은 칸 머리에 「자동」을 단다.
  * ⚠ 계산은 전부 `lib/income-design`이 한다. 이 파일은 보여 주기만 한다.
  */
@@ -33,6 +34,11 @@ import {
   type ExploreFilter,
   type SortKey,
 } from "@/lib/income-design/explore";
+import {
+  AUTO_SCORE_VERSION,
+  autoScoreAll,
+  type AutoScore,
+} from "@/lib/income-design/auto-score";
 import { weaknesses } from "@/lib/income-design/weakness";
 
 const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
@@ -92,7 +98,7 @@ function Src({ k }: { k: "a" | "x" }) {
   ) : (
     <span
       className="ml-1 rounded bg-ink/10 px-1 text-[9px] text-gray-400"
-      title="조언자(muse) 엑셀 값 — 자동 채점(S3)이 대체한다"
+      title="조언자(muse) 엑셀 값 — 사람이 매긴 값"
     >
       엑셀
     </span>
@@ -184,6 +190,48 @@ function ToggleChips<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** 자동 점수의 근거 — 항목마다 원자료 값과 점수. 결측은 「—」(분모에서 뺐다). */
+function AutoBreakdown({ a }: { a: AutoScore }) {
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <p className="mb-1.5 text-muted">
+        자동 점수 근거 <Src k="a" /> · 후보군 안 상대 위치(0~100) · 반영률{" "}
+        {pct(a.coverage, 0)}
+        {a.unranked && (
+          <span className="text-yellow-400"> · 순위 밖: {a.unranked}</span>
+        )}
+      </p>
+      <ul className="grid gap-x-6 gap-y-0.5 md:grid-cols-2">
+        {SCORE_KEYS.map((k) => (
+          <li key={k} className="flex justify-between gap-3">
+            <span className="text-gray-400">
+              {SCORE_LABELS[k]}
+              <span className="text-gray-500">
+                {" "}
+                · {a.items[k].parts
+                  .map((p) => `${p.label} ${p.value ?? "—"}`)
+                  .join(" · ")}
+              </span>
+            </span>
+            <span className="tabular-nums text-gray-200">
+              {num(a.items[k].score, 0)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-gray-300 tabular-nums">
+        {num(a.weighted, 1)} − 감점 {a.penalty.toFixed(1)} = {num(a.final, 1)}
+        {a.flags.length > 0 && (
+          <span className="text-red-300">
+            {" "}
+            · {a.flags.map((f) => `${f.label} −${f.points}`).join(" · ")}
+          </span>
+        )}
+      </p>
     </div>
   );
 }
@@ -290,6 +338,7 @@ function Detail({ s }: { s: ScoredCompany }) {
           </div>
         </div>
       )}
+      {s.auto && <AutoBreakdown a={s.auto} />}
       <div className="grid gap-4 md:grid-cols-3">
         <div>
           <p className="text-muted mb-1.5">항목 점수(0~100 입력값 · 엑셀)</p>
@@ -427,11 +476,14 @@ function Detail({ s }: { s: ScoredCompany }) {
 
 function Explorer({ model }: { model: IncomeModel }) {
   const scored = useMemo(
-    () =>
-      scoreAll(model.companies, {
-        weights: model.weights,
-        params: model.params,
-      }),
+    () => {
+      const opt = { weights: model.weights, params: model.params };
+      const auto = autoScoreAll(model.companies, opt);
+      return scoreAll(model.companies, opt).map((s) => ({
+        ...s,
+        auto: auto.get(s.company.name),
+      }));
+    },
     [model],
   );
   const counts = useMemo(() => verdictCounts(scored), [scored]);
@@ -482,8 +534,10 @@ function Explorer({ model }: { model: IncomeModel }) {
           </span>
         </div>
         <p className="mt-3 text-[12px] text-sky-300/90">
-          점수·판정은 아직 조언자(muse) 엑셀의 손점수로 계산한 값입니다 — 자동
-          채점(S3)이 대체합니다. 「자동」 칸은 시스템이 매일 모은 값입니다.
+          점수가 두 벌입니다. 「자동」({AUTO_SCORE_VERSION})은 시스템이 모은 값으로
+          후보군 안의 상대 위치를 매긴 것이고, 「엑셀」은 조언자(muse)의
+          손점수입니다. 판정은 손점수에만 있습니다. 자동 점수가 높다고 싸거나
+          안전하다는 뜻은 아닙니다 — 반영률과 약점을 함께 보세요.
         </p>
         {lowShare >= 0.5 && (
           <p className="mt-3 text-[12px] text-yellow-300/90">
@@ -653,11 +707,15 @@ function Explorer({ model }: { model: IncomeModel }) {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[1180px] text-[12px]">
+          <table className="w-full min-w-[1270px] text-[12px]">
             <thead className="bg-ink/5 text-muted">
               <tr className="text-left">
                 <th className="px-3 py-2 font-medium">순위</th>
                 <th className="px-3 py-2 font-medium">기업</th>
+                <th className="px-3 py-2 font-medium text-right">
+                  자동 점수
+                  <Src k="a" />
+                </th>
                 <th className="px-3 py-2 font-medium text-right">
                   점수
                   <Src k="x" />
@@ -741,6 +799,25 @@ function Explorer({ model }: { model: IncomeModel }) {
                           {c.sector}
                         </span>
                       </button>
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {s.auto?.rank != null ? (
+                        <>
+                          <span className="text-ink font-semibold">
+                            {num(s.auto.final, 1)}
+                          </span>
+                          <span className="block text-[10px] text-muted">
+                            {s.auto.rank}위 · 반영 {pct(s.auto.coverage, 0)}
+                          </span>
+                        </>
+                      ) : (
+                        <span
+                          className="text-[10px] text-yellow-400"
+                          title={s.auto?.unranked ?? "자료 없음"}
+                        >
+                          순위 밖
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink font-semibold">
                       {s.final.toFixed(2)}
@@ -832,7 +909,7 @@ function Explorer({ model }: { model: IncomeModel }) {
                   </tr>,
                   isOpen && (
                     <tr key={`${c.name}-detail`} className="bg-cardHover/60">
-                      <td colSpan={15} className="px-4 py-4">
+                      <td colSpan={16} className="px-4 py-4">
                         <Detail s={s} />
                       </td>
                     </tr>

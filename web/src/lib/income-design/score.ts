@@ -12,6 +12,7 @@
  *     여기서는 「미확인·중립」으로 둔다. 2026-12-24 데이터에는 그런 행이 없어 결과는 같다(verify가 확인).
  *   - 수급 점수가 비어 있으면 엑셀 INDEX는 0을 돌려준다. 여기서는 엑셀 README의 규칙대로 중립 60을 쓰고 `flowScoreImputed`를 켠다.
  */
+import type { AutoScore } from "./auto-score";
 import type { Company, ModelParams, Reliability, ScoreKey, Verdict, Weights } from "./types";
 import { SCORE_KEYS } from "./types";
 
@@ -137,6 +138,8 @@ export interface ScoredCompany {
   /** 현금배당 허들(5%) — 수익률이 미확인이면 「자료없음」 */
   hurdle: "충족" | "미달" | "자료없음";
   reliability: Reliability;
+  /** 자동 채점(auto-score.ts) — 붙이는 것은 부르는 쪽이 한다 */
+  auto?: AutoScore;
 }
 
 // 부동소수 비교 오차(80.05 vs 80.04999…)로 순위가 갈리지 않게 한다. 엑셀 RANK는 표시값이 아니라 값으로 비교한다.
