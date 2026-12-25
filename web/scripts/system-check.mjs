@@ -154,9 +154,19 @@ try {
       else warn("볼트 잔고", `${broker} 수집 안 됨 — ${st.why ?? "이유 없음"}`);
     }
     if (hoursSince(p.updated.replace(" ", "T") + ":00+09:00") > VAULT_STALE_HOURS) warn("볼트 잔고", `잔고 수집이 오래됐다(${p.updated})`);
-    const sql = `${VAULT}/_data/portal-handoff/model-holdings.sql`;
-    if (existsSync(sql) && statSync(sql).mtimeMs < statSync(pf).mtimeMs)
-      warn("볼트 잔고", "적재용 SQL이 최신 잔고보다 오래됐다 — export-portal-portfolio.py를 다시 돌린 뒤 적재");
+    /**
+     * 잔고 자동 적재(2026-12-25 운영자 결정: 자동 + 점검 + 이상만 보고 · 볼트 `refresh-portfolio.py`).
+     * ⚠ 매시간 부르므로 새 잔고가 두 시간 넘게 안 실렸으면 이상이다(한 번은 수집과 겹쳐 건너뛸 수 있다).
+     */
+    const stateFile = `${VAULT}/_data/portal-handoff/portfolio-apply.state.json`;
+    const st = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : null;
+    const off = ["auto-apply.off", "auto-portfolio.off"].filter((f) => existsSync(`${VAULT}/_scripts/d1/${f}`));
+    if (off.length) warn("잔고 적재", `자동 적재가 꺼져 있다(${off.join(" · ")})`);
+    for (const p of st?.problems ?? []) warn("잔고 적재", p);
+    if (!st) warn("잔고 적재", "자동 적재 기록이 없다 — 볼트 refresh-portfolio.py");
+    else if (st.balance === p.updated) ok("잔고 적재", `최신 잔고가 실렸다(${st.balance}) — ${st.summary}`);
+    else if (hoursSince(new Date(statSync(pf).mtimeMs).toISOString()) > 2)
+      warn("잔고 적재", `최신 잔고(${p.updated})가 두 시간 넘게 안 실렸다 — 마지막 적재 ${st.balance ?? "없음"}`);
   }
 
   const rel = releases[0]?.at;

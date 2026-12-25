@@ -527,7 +527,7 @@ rm s.json
 | 무엇 | 볼트 원천 | 포털 자리 | 싣는 길 |
 |---|---|---|---|
 | 주도주 판정(7 레이어·44종목·2×2) | `fetch-leaders.py` → `leaders.json`·`leaders_fit.json` | `/leaders` · 표 `LeaderRun/Group/Member` | `export-portal-leaders.py` → **주간 파이프라인이 자동 적재** |
-| 운영 포트폴리오(증권사 잔고) | `fetch-portfolio.py` → `portfolio.json` | `ModelHolding`(+ 판정 태그) · `/admin/model-portfolio` | `export-portal-portfolio.py` → **사람이** `apply-portfolio.ps1` |
+| 운영 포트폴리오(증권사 잔고) | `fetch-portfolio.py` → `portfolio.json` | `ModelHolding`(+ 판정 태그) · `/admin/model-portfolio` | `refresh-portfolio.py`가 굽기·점검·**자동 적재**(2026-12-25 운영자 결정 · 이상하면 보류하고 알림). 손으로는 `apply-portfolio.ps1` · **종목 공개는 사람이** |
 
 원칙 — ⚠ 되돌리지 말 것
 1. **포털은 판정을 다시 계산하지 않는다.** 규칙은 볼트 `주도주 판별 프레임 — 4단계·2×2 설계서`. 포털이 더하는 것은
