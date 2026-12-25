@@ -49,10 +49,19 @@ describe("weaknesses", () => {
   });
   it("자료가 없으면 확인하지 못한 조건으로 말한다", () => {
     expect(uncheckedConditions(base)).toContain("배당 감액");
-    expect(uncheckedConditions(base)).toContain("은행 건전성(보통주자본비율·부실채권)");
     const c = { ...base, sector: "산업재", auto: { epsGrowthNext: 0.1, flow20: { foreignM: 0, instM: 0, from: null, to: null } } } as unknown as Company;
     expect(uncheckedConditions(c)).not.toContain("외국인·기관 수급");
     expect(uncheckedConditions(c)).not.toContain("차년 이익 전망");
+  });
+  it("금융지주 건전성 — 없는 항목만 말하고, 비은행 지주에는 은행 지표를 묻지 않는다", () => {
+    const bank = { kind: "bank", capital: 0.1599, capitalPrev: 0.1594, cet1: null, cet1Prev: null, npl: 0.0078, nplPrev: 0.0074, provisional: false, reportPeriod: "2026.09" } as const;
+    const of = (b: DartMetrics["bank"]) => uncheckedConditions({ ...base, dart: dart({ bank: b }) });
+    expect(of(null)).toEqual(expect.arrayContaining(["자본비율", "보통주자본비율(그룹)", "부실채권 비율(그룹)"]));
+    expect(of(bank)).toContain("보통주자본비율(그룹)");
+    expect(of(bank)).not.toContain("부실채권 비율(그룹)");
+    expect(of(bank)).not.toContain("자본비율");
+    const non = of({ ...bank, kind: "nonbank", capital: 1.3913, npl: null });
+    expect(non.filter((x) => /자본비율|부실채권/.test(x))).toEqual([]);
   });
   it("낮은 항목 — 50 미만만 낮은 순으로, 결측은 뺀다", () => {
     const it = (score: number | null) => ({ score, parts: [] });

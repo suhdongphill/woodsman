@@ -16,6 +16,7 @@ import { Card, EmptyState } from "@/components/ui/Card";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { cx } from "@/lib/format";
 import type {
+  BankHealth,
   IncomeModel,
   Reliability,
   Sector,
@@ -243,6 +244,27 @@ function AutoBreakdown({ a }: { a: AutoScore }) {
   );
 }
 
+/** 금융지주 건전성 — 지금 값과 직전 연말. 은행과 비은행은 자본비율의 자가 달라 이름을 다르게 적는다. */
+function BankLine({ b }: { b: BankHealth }) {
+  const part = (label: string, now: number | null, prev: number | null) =>
+    `${label} ${pct(now, 2)}${now !== null && prev !== null ? `(직전 연말 ${pct(prev, 2)})` : ""}`;
+  return (
+    <p className="text-gray-300">
+      {b.kind === "bank"
+        ? [
+            part("보통주자본비율", b.cet1, b.cet1Prev),
+            part("총자본비율", b.capital, b.capitalPrev),
+            part("부실채권 비율", b.npl, b.nplPrev),
+          ].join(" · ")
+        : `${part("필요자본 대비 자기자본", b.capital, b.capitalPrev)} · 은행지주의 자본비율과 다른 지표`}
+      <span className="text-gray-500">
+        {" "}
+        ({b.reportPeriod} 보고서 · 그룹 기준{b.provisional ? " · 잠정치" : ""})
+      </span>
+    </p>
+  );
+}
+
 function Detail({ s }: { s: ScoredCompany }) {
   const c = s.company;
   const r = c.risk;
@@ -333,6 +355,7 @@ function Detail({ s }: { s: ScoredCompany }) {
                 : pct(d.finance?.debtRatio ?? null, 0)}{" "}
               · ROE {pct(d.finance?.roe ?? null)}
             </p>
+            {d.bank && <BankLine b={d.bank} />}
             <p className="text-gray-400">
               직전 분기 순이익{" "}
               {d.lastQuarter

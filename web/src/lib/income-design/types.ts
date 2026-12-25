@@ -96,6 +96,28 @@ export interface AutoMetrics {
  * DART 원자료(S2 · 볼트 `fetch-income-dart.py` · 2026-12-25). 단위: 비율 소수 · DPS 원 · 금액 억원(buyback) / 원(재무).
  * ⚠ DPS는 최근 액면 기준으로 맞춘 값이다(액면분할이 배당 축소로 보이지 않게) — 맞춘 해는 faceAdjustedYears.
  */
+/**
+ * 금융지주 건전성(2026-12-25 · 볼트 `income_bank.py`) — DART 정기보고서 원문의 **그룹** 값. 비율은 소수.
+ * ⚠ `kind`가 다르면 자본비율의 자가 다르다: bank = BIS 총자본비율 · nonbank = 필요자본 대비 자기자본비율(100%가 최저). 서로 비교하지 않는다.
+ * ⚠ 회사마다 싣는 항목이 달라 null이 흔하다. 은행 자회사 값으로 대신하지 않는다.
+ */
+export interface BankHealth {
+  kind: "bank" | "nonbank";
+  capital: number | null;
+  /** 직전 연말 */
+  capitalPrev: number | null;
+  /** 보통주자본비율(CET1) */
+  cet1: number | null;
+  cet1Prev: number | null;
+  /** 고정이하여신비율(부실채권 비율) */
+  npl: number | null;
+  nplPrev: number | null;
+  /** 최근 분기가 잠정치인가 */
+  provisional: boolean;
+  /** 「2026.09」 */
+  reportPeriod: string;
+}
+
 export interface DartMetrics {
   dividend: {
     fy: number;
@@ -120,6 +142,8 @@ export interface DartMetrics {
   buyback: { count: number; amountEok: number | null; items: { date: string | null; amountEok: number | null; method: string | null }[] } | null;
   disclosures: { cancel: string[]; valueUp: string[]; dividendDecision: string[]; disposal: string[] } | null;
   insider90d: { netShares: number; sellReports: number; buyReports: number } | null;
+  /** 금융지주만. 옛 실행에는 없다 */
+  bank?: BankHealth | null;
   errors: string[];
 }
 
