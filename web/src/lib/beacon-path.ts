@@ -36,6 +36,7 @@ export const PUBLIC_STATIC_PATHS = [
   "/briefing",
   "/data-terms",
   "/disclaimer",
+  "/income",
   "/insights",
   "/journal",
   "/leaders",

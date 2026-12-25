@@ -1565,6 +1565,20 @@ model AccountAllocation {
   updatedAt  String
 }
 
+/// 계좌별 종목 비율(2026-12-25 · 인컴 S5) — 볼트 계산값. ⚠ 금액·수량·계좌번호 칸을 만들지 않는다(lib/income-design/income-view.ts).
+model AccountWeights {
+  /// ISA | GENERAL | PENSION | IRP
+  accountType String
+  /// 잔고 기준 시각(KST)
+  asOf        String
+  cashPct     Float
+  /// [{code, name, weightPct}] — 계좌 전체(현금 포함) 대비 %
+  holdings    String
+  updatedAt   String
+
+  @@id([accountType, asOf])
+}
+
 /// 연구 라이브러리(2026-11-14 · v3) — GCRM 개선 후보의 근거 연구. ⚠ 관리자 전용 · 운영 점수에 쓰는 경로 없음.
 /// 원문 칸은 가져오기 파일(Research Lab JSON) 그대로. 가져오기는 항상 검증 후보(CANDIDATE)로 시작한다.
 model ResearchPaper {
