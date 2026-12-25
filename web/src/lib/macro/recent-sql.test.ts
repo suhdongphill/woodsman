@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MACRO_INDICATORS } from "./catalog";
-import { recentPointsSql } from "./recent-sql";
+import { MAX_DATES_SQL, SERIES_META_SQL, recentPointsSql } from "./recent-sql";
 import { BASE_POINTS, pointsNeededBySeries } from "./window";
 
 describe("recentPointsSql", () => {
@@ -23,6 +23,6 @@ describe("recentPointsSql", () => {
     expect(recentPointsSql(pointsNeededBySeries(MACRO_INDICATORS)).params.length).toBeLessThanOrEqual(100);
   });
   it("표 전체에 번호를 매기는 모양으로 돌아가지 않는다", () => {
-    expect(recentPointsSql(new Map()).sql).not.toMatch(/ROW_NUMBER|GROUP BY/);
+    for (const sql of [recentPointsSql(new Map()).sql, MAX_DATES_SQL, SERIES_META_SQL]) expect(sql).not.toMatch(/ROW_NUMBER|GROUP BY/);
   });
 });

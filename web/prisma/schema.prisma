@@ -554,6 +554,8 @@ model MacroPoint {
 
   @@id([seriesKey, date])
   @@index([seriesKey, date])
+  /// 계열별 마지막 수집 시각(loadSeriesMeta) — 없으면 표 전체를 훑는다
+  @@index([seriesKey, updatedAt])
 }
 
 /// 원자료 L1 — **추가만 한다**(2026-09-13, Capital Regime Engine R1).

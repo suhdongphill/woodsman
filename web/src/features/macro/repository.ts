@@ -15,7 +15,7 @@
  */
 import { execute, getD1, queryAll, queryOne, type D1Statement } from "@/lib/d1";
 import { MACRO_INDICATORS } from "@/lib/macro/catalog";
-import { MAX_DATES_SQL, recentPointsSql } from "@/lib/macro/recent-sql";
+import { MAX_DATES_SQL, SERIES_META_SQL, recentPointsSql } from "@/lib/macro/recent-sql";
 import { pointsNeededBySeries } from "@/lib/macro/window";
 import type { SeriesPoint } from "@/lib/macro/series";
 import { diffObservations, type ObservationOrigin } from "@/lib/macro/vintage";
@@ -82,14 +82,13 @@ export type SeriesMeta = {
  *    수집이 끊겨도 옛 값이 남아 화면은 멀쩡해 보이고, 수집이 성공해도 발표기관이
  *    새 값을 안 냈으면 `asOf`는 그대로다. 한 필드로 합치면 두 사고가 구분되지 않는다.
  *
- * ⭐ **스키마를 늘리지 않았다.** `MacroPoint.updatedAt`이 이미 쓰기 시각을 들고 있고,
+ * ⭐ **칸을 늘리지 않았다**(색인만 더했다 · 2026-12-25). `MacroPoint.updatedAt`이 이미 쓰기 시각을 들고 있고,
  *    수집이 실패하면 그 행에 아무것도 쓰지 않으므로 `MAX(updatedAt)`이 곧
  *    "마지막으로 성공한 수집"이다.
  */
 export async function loadSeriesMeta(): Promise<Map<string, SeriesMeta>> {
   const rows = await queryAll<{ seriesKey: string; asOf: string; fetchedAt: string | null }>(
-    `SELECT seriesKey, MAX(date) AS asOf, MAX(updatedAt) AS fetchedAt
-       FROM MacroPoint GROUP BY seriesKey`,
+    SERIES_META_SQL,
   );
   return new Map(
     rows.map((r) => [

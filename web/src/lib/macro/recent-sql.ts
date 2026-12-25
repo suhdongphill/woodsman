@@ -1,5 +1,5 @@
 /**
- * `MacroPoint`에서 「계열마다 최근 N점」·「계열마다 마지막 날짜」를 **표를 훑지 않고** 꺼내는 SQL.
+ * `MacroPoint`에서 「계열마다 최근 N점」·「계열마다 마지막 날짜·수집 시각」을 **표를 훑지 않고** 꺼내는 SQL.
  *
  * ## 왜 (2026-12-25)
  * 예전 모양(`ROW_NUMBER() OVER (PARTITION BY …)`)은 30만 행 표를 통째로 번호 매겨 한 번에 **120만 행**을 읽었다
@@ -20,6 +20,16 @@ const SERIES_CTE = `WITH RECURSIVE k(s) AS (
 
 export const MAX_DATES_SQL = `${SERIES_CTE}
 SELECT k.s AS seriesKey, (SELECT MAX(date) FROM MacroPoint q WHERE q.seriesKey = k.s) AS maxDate
+  FROM k WHERE k.s IS NOT NULL`;
+
+/**
+ * 계열마다 마지막 관측일과 마지막 수집 시각.
+ * ⚠ 색인 (seriesKey, updatedAt)을 탄다 — 없애면 결과는 같지만 다시 30만 행을 읽는다.
+ */
+export const SERIES_META_SQL = `${SERIES_CTE}
+SELECT k.s AS seriesKey,
+       (SELECT MAX(date) FROM MacroPoint q WHERE q.seriesKey = k.s) AS asOf,
+       (SELECT MAX(updatedAt) FROM MacroPoint q WHERE q.seriesKey = k.s) AS fetchedAt
   FROM k WHERE k.s IS NOT NULL`;
 
 export function recentPointsSql(needBySeries: ReadonlyMap<string, number>): {
