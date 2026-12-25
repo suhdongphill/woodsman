@@ -53,6 +53,8 @@ export type SitemapInput = {
   journalCount: number;
   /** `/stocks` 목록에 실제로 보이는 보고서 수(구조화 + 올린 HTML). ⚠ 0이면 `/stocks`를 넣지 않는다 */
   stocksListingCount: number;
+  /** `/income`에 실제로 보이는 종목 수. ⚠ 0이면 `/income`을 넣지 않는다 */
+  incomeCount: number;
   /** 공개된 오늘의 브리핑 날짜들(YYYY-MM-DD). ⚠ 초안은 넣지 않는다 — 404를 색인 요청하게 된다. */
   briefings?: string[];
 };
@@ -84,6 +86,7 @@ export function sitemapEntries(input: SitemapInput): SitemapEntry[] {
     // ⚠ 계좌 기록이 언제 바뀌었는지는 사이트맵이 모른다. 비워 둔다.
     { path: "/portfolio", priority: 0.9, changeFrequency: "weekly" },
     // ⚠ 빈 목록은 색인을 요청하지 않는다(위 「빈 목록은 넣지 않는다」)
+    ...(input.incomeCount > 0 ? [{ path: "/income", priority: 0.7, changeFrequency: "weekly" as const }] : []),
     ...(input.journalCount > 0 ? [{ path: "/journal", priority: 0.9, changeFrequency: "weekly" as const }] : []),
     { path: "/insights", lastModified: latestPostAt, priority: 0.8, changeFrequency: "weekly" },
     // 거시 지표는 매주 갱신되는 고유 콘텐츠라 색인 우선순위를 높게 둔다.

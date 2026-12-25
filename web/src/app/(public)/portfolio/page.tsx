@@ -18,6 +18,7 @@ import { DataModeNotice } from "@/components/ui/DataModeNotice";
 import { getSiteBasics } from "@/lib/site-settings";
 import { loadPublishedJournal, loadSnapshots } from "@/features/journal/repository";
 import { loadPublishedHoldings, loadRebalances, loadAllHoldings } from "@/features/portfolio/repository";
+import { countPublicIncome } from "@/features/income-design/public-service";
 import { loadSectionPosts } from "@/features/posts/repository";
 import { SectionFrame } from "@/features/posts/ui/SectionFrame";
 import type { ModelHolding } from "@/lib/types";
@@ -69,6 +70,7 @@ export default async function PortfolioPage() {
     accountAllocation,
     allHoldings,
     macro,
+    incomeCount,
   ] = await Promise.all([
     loadSnapshots(),
     loadPublishedJournal(3),
@@ -82,6 +84,7 @@ export default async function PortfolioPage() {
     loadAccountAllocation(),
     loadAllHoldings(),
     loadMacroOverview(),
+    countPublicIncome(),
   ]);
 
   /**
@@ -229,6 +232,22 @@ export default async function PortfolioPage() {
             fillPct={fillPct}
             usdKrw={usdKrw}
           />
+        )}
+
+        {/* 배당주만 따로 — 보일 종목이 있을 때만(빈 화면으로 보내지 않는다) */}
+        {incomeCount > 0 && (
+          <Link
+            href="/income"
+            className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 transition-colors hover:border-gold-600/40"
+          >
+            <span>
+              <span className="block text-[14px] font-medium text-ink">배당주만 모아 보기</span>
+              <span className="mt-0.5 block text-[12.5px] text-muted">
+                ISA 계좌에 담은 배당주 {incomeCount}개의 비중과 배당수익률
+              </span>
+            </span>
+            <ChevronRightIcon size={16} className="shrink-0 text-gold-400" />
+          </Link>
         )}
 
         {/* ⚠ 현재가는 손으로 적는 값이다. 기준일을 밝히지 않으면 자동 시세로 읽힌다. */}

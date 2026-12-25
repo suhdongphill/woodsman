@@ -12,6 +12,30 @@ import {
 } from "@/lib/income-design/income-view";
 import { loadLatestIncomeRun } from "./repository";
 
+/**
+ * `/income`에 실제로 보일 종목 수 — 링크와 사이트맵이 「빈 화면으로 보내지 않는다」를 지키는 데만 쓴다.
+ * 조건은 `buildIncomeView`와 같다(ISA 최신 잔고 ∩ 최신 후보군 ∩ 공개 · 보유). 후보 원자료(수백 KB)를 읽지 않으려고 SQL로 센다.
+ * ⚠ 못 읽으면 0이다 — 링크가 안 보일 뿐 부르는 화면을 죽이지 않는다. 이유는 로그에 남긴다.
+ */
+export async function countPublicIncome(): Promise<number> {
+  try {
+    const row = await queryOne<{ n: number }>(
+      `SELECT COUNT(*) AS n
+         FROM AccountWeights a, json_each(a.holdings) h
+         JOIN ModelHolding m ON m.ticker = json_extract(h.value, '$.code') AND m.published = 1 AND m.shares > 0
+         JOIN IncomeCandidate c ON c.stockCode = m.ticker
+          AND c.runId = (SELECT id FROM IncomeRun ORDER BY collectedAt DESC LIMIT 1)
+        WHERE a.accountType = 'ISA'
+          AND a.asOf = (SELECT MAX(asOf) FROM AccountWeights WHERE accountType = 'ISA')
+          AND json_extract(h.value, '$.weightPct') > 0`,
+    );
+    return row?.n ?? 0;
+  } catch (error) {
+    console.error("[income] 공개 종목 수를 세지 못했다 — 링크를 숨긴다", error);
+    return 0;
+  }
+}
+
 export type IncomePublicResult = { state: "ok"; view: IncomeView } | { state: "empty" } | { state: "failed" };
 
 export async function loadIncomePublic(today: string): Promise<IncomePublicResult> {

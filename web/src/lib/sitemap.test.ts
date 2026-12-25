@@ -19,13 +19,16 @@ const input = {
   communityEnabled: false,
   journalCount: 1,
   stocksListingCount: 1,
+  incomeCount: 1,
 };
 const find = (entries: ReturnType<typeof sitemapEntries>, path: string) =>
   entries.find((e) => e.path === path)!;
 
 describe("sitemapEntries", () => {
   it("⚠ 빈 목록(투자일지 0 · 보고서 0)은 사이트맵에 넣지 않는다 — 생기면 코드 수정 없이 다시 들어간다", () => {
-    const empty = sitemapEntries({ ...input, journalCount: 0, stocksListingCount: 0 });
+    const empty = sitemapEntries({ ...input, journalCount: 0, stocksListingCount: 0, incomeCount: 0 });
+    expect(empty.find((e) => e.path === "/income")).toBeUndefined();
+    expect(find(sitemapEntries(input), "/income")).toBeDefined();
     expect(empty.find((e) => e.path === "/journal")).toBeUndefined();
     expect(empty.find((e) => e.path === "/stocks")).toBeUndefined();
     const filled = sitemapEntries(input);
@@ -80,7 +83,7 @@ describe("sitemapEntries", () => {
       macroGroups: [],
       communityEnabled: false,
       journalCount: 0,
-      stocksListingCount: 0,
+      stocksListingCount: 0, incomeCount: 0,
     });
     expect(find(entries, "/").lastModified).toBeUndefined();
   });
