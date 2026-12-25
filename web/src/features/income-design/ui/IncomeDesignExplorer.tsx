@@ -10,6 +10,7 @@
  *   자동 수집 값(배당 최근 결산·PBR·시총·EPS 성장·수급)은 칸 머리에 「자동」을 단다.
  * ⚠ 계산은 전부 `lib/income-design`이 한다. 이 파일은 보여 주기만 한다.
  */
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, EmptyState } from "@/components/ui/Card";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
@@ -40,7 +41,11 @@ import {
   type AutoScore,
 } from "@/lib/income-design/auto-score";
 import { orphanPicks, type IncomePick } from "@/lib/income-design/picks";
-import { weaknesses } from "@/lib/income-design/weakness";
+import {
+  lowItems,
+  uncheckedConditions,
+  weaknesses,
+} from "@/lib/income-design/weakness";
 import { PickStar } from "./PickStar";
 
 const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
@@ -242,6 +247,8 @@ function Detail({ s }: { s: ScoredCompany }) {
   const c = s.company;
   const r = c.risk;
   const wk = weaknesses(c);
+  const low = s.auto ? lowItems(s.auto) : [];
+  const unchecked = uncheckedConditions(c);
   const d = c.dart;
   return (
     <div className="space-y-4 text-[12px] leading-relaxed">
@@ -271,10 +278,24 @@ function Detail({ s }: { s: ScoredCompany }) {
             {wk.map((w) => (
               <li key={w.key}>
                 <span className="text-gray-200">{w.label}</span>{" "}
-                <span className="text-gray-400">· {w.detail}</span>
+                <span className="text-gray-400">· {w.detail}</span>{" "}
+                <span className="text-[11px] text-gray-500">({w.source})</span>
               </li>
             ))}
           </ul>
+        )}
+        {low.length > 0 && (
+          <p className="mt-1.5 text-gray-400">
+            자동 점수가 낮은 항목(50 미만):{" "}
+            {low
+              .map((x) => `${SCORE_LABELS[x.key]} ${num(x.score, 0)}`)
+              .join(" · ")}
+          </p>
+        )}
+        {unchecked.length > 0 && (
+          <p className="mt-1.5 text-yellow-400/90">
+            확인하지 못한 조건: {unchecked.join(" · ")}
+          </p>
         )}
       </div>
       {d && (
@@ -707,6 +728,16 @@ function Explorer({
         </div>
       </Card>
 
+      <p className="text-[12px] text-muted">
+        ★ 관심은 혼자 보는 표시입니다. 공개되지 않습니다. 공개는{" "}
+        <Link
+          href="/admin/model-portfolio"
+          className="text-sky-400 hover:underline"
+        >
+          대표 포트폴리오 관리
+        </Link>
+        의 「공개 종목 고르기」에서 합니다(ISA에 담긴 후보군만 /income에 나옵니다).
+      </p>
       {picks === null && (
         <p role="alert" className="text-[12px] text-red-300">
           관심 목록을 읽지 못했습니다(D1 오류) — 「관심 없음」이 아닙니다. 별표를

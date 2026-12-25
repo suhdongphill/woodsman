@@ -33,7 +33,7 @@ export function PickStar({
           ? "관심 목록을 읽지 못해 바꿀 수 없습니다"
           : picked
             ? "관심 해제"
-            : "관심 표시"
+            : "관심 표시(공개되지 않음)"
       }
       onClick={(e) => {
         e.stopPropagation(); // 행 펼치기와 겹치지 않게

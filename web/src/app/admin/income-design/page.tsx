@@ -5,6 +5,10 @@ import { requireAdmin } from "@/lib/session";
 import { assembleModel } from "@/lib/income-design/assemble";
 import type { IncomePick } from "@/lib/income-design/picks";
 import { loadIncomePicks, loadLatestIncomeRun } from "@/features/income-design/repository";
+import { buildGcrmFrame } from "@/lib/gcrm/home-frame";
+import { gcrmHomeSnapshots } from "@/features/gcrm/service";
+import { loadMacroOverview } from "@/features/macro/service";
+import { MacroBackdrop } from "@/features/income-design/ui/MacroBackdrop";
 import { IncomeDesignExplorer } from "@/features/income-design/ui/IncomeDesignExplorer";
 
 export const metadata: Metadata = { title: "배당주 인컴 설계" };
@@ -20,6 +24,18 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminIncomeDesignPage() {
   await requireAdmin("/admin/income-design");
+
+  // 조류·바람(참고 표시) — 홈과 같은 로더. ⚠ 못 읽어도 표를 죽이지 않고, 머리가 「읽지 못함」을 말한다.
+  const [gcrm, winds] = await Promise.all([
+    gcrmHomeSnapshots(),
+    loadMacroOverview()
+      .then((m) => m.headlines)
+      .catch((error) => {
+        console.error("[income-design] 거시 지표를 읽지 못했다", error);
+        return null;
+      }),
+  ]);
+  const frame = gcrm ? buildGcrmFrame(gcrm.current, gcrm.earlier) : null;
 
   // ⚠ 관심을 못 읽었다고 표까지 죽이지 않는다. 대신 null로 넘겨 화면이 「읽지 못함」을 말한다(「관심 없음」과 다르다).
   let picks: IncomePick[] | null = null;
@@ -72,6 +88,7 @@ export default async function AdminIncomeDesignPage() {
         title="배당주 인컴 설계"
         description="ISA에 담을 배당주 후보 — 시스템이 매일 모은 값과 모델 점수로 거르고 정렬한다. 빈칸은 미확인이다."
       />
+      <MacroBackdrop frame={frame} winds={winds} />
       {body}
     </AdminShell>
   );
