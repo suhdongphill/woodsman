@@ -39,7 +39,9 @@ import {
   autoScoreAll,
   type AutoScore,
 } from "@/lib/income-design/auto-score";
+import { orphanPicks, type IncomePick } from "@/lib/income-design/picks";
 import { weaknesses } from "@/lib/income-design/weakness";
+import { PickStar } from "./PickStar";
 
 const VERDICTS: Verdict[] = ["핵심 후보", "통과", "주의", "제외"];
 const RELIABILITIES: Reliability[] = ["높음", "보통", "낮음"];
@@ -474,18 +476,29 @@ function Detail({ s }: { s: ScoredCompany }) {
   );
 }
 
-function Explorer({ model }: { model: IncomeModel }) {
+function Explorer({
+  model,
+  picks,
+}: {
+  model: IncomeModel;
+  picks: IncomePick[] | null;
+}) {
   const scored = useMemo(
     () => {
       const opt = { weights: model.weights, params: model.params };
       const auto = autoScoreAll(model.companies, opt);
+      const codes = new Set(picks?.map((p) => p.stockCode));
       return scoreAll(model.companies, opt).map((s) => ({
         ...s,
         auto: auto.get(s.company.name),
+        picked: s.company.stockCode !== null && codes.has(s.company.stockCode),
       }));
     },
-    [model],
+    [model, picks],
   );
+  const pickedRows = scored.filter((s) => s.picked);
+  const orphans = picks ? orphanPicks(picks, model.companies) : [];
+  const [pickError, setPickError] = useState<string | null>(null);
   const counts = useMemo(() => verdictCounts(scored), [scored]);
   const relCounts = useMemo(() => {
     const o: Record<Reliability, number> = { 높음: 0, 보통: 0, 낮음: 0 };
@@ -632,6 +645,15 @@ function Explorer({ model }: { model: IncomeModel }) {
               />
               약점 없는 것만
             </label>
+            <label className="flex items-center gap-1.5 text-[12px] text-gray-400">
+              <input
+                type="checkbox"
+                checked={!!filter.onlyPicked}
+                disabled={picks === null}
+                onChange={(e) => set({ onlyPicked: e.target.checked })}
+              />
+              ★ 관심만 {picks === null ? "—" : pickedRows.length}
+            </label>
           </div>
           <ToggleChips<Sector>
             label="섹터"
@@ -685,6 +707,34 @@ function Explorer({ model }: { model: IncomeModel }) {
         </div>
       </Card>
 
+      {picks === null && (
+        <p role="alert" className="text-[12px] text-red-300">
+          관심 목록을 읽지 못했습니다(D1 오류) — 「관심 없음」이 아닙니다. 별표를
+          바꿀 수 없습니다.
+        </p>
+      )}
+      {pickError && (
+        <p role="alert" className="text-[12px] text-red-300">
+          {pickError}
+        </p>
+      )}
+      {orphans.length > 0 && (
+        <p className="text-[12px] text-yellow-300/90">
+          지금 후보군에 없는 관심 {orphans.length}개:{" "}
+          {orphans.map((p) => (
+            <span key={p.stockCode} className="mr-2 inline-flex items-center">
+              {p.name}
+              <PickStar
+                code={p.stockCode}
+                name={p.name}
+                picked
+                onError={setPickError}
+              />
+            </span>
+          ))}
+        </p>
+      )}
+
       <p className="text-[12px] text-muted">
         {result.rows.length}개 / {result.total}개
         {filter.minYield !== null && result.unknownYield > 0 && (
@@ -707,9 +757,10 @@ function Explorer({ model }: { model: IncomeModel }) {
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[1270px] text-[12px]">
+          <table className="w-full min-w-[1310px] text-[12px]">
             <thead className="bg-ink/5 text-muted">
               <tr className="text-left">
+                <th className="pl-3 py-2 font-medium">관심</th>
                 <th className="px-3 py-2 font-medium">순위</th>
                 <th className="px-3 py-2 font-medium">기업</th>
                 <th className="px-3 py-2 font-medium text-right">
@@ -779,6 +830,14 @@ function Explorer({ model }: { model: IncomeModel }) {
                       isOpen && "bg-cardHover",
                     )}
                   >
+                    <td className="pl-3 py-2">
+                      <PickStar
+                        code={c.stockCode}
+                        name={c.name}
+                        picked={picks === null ? null : !!s.picked}
+                        onError={setPickError}
+                      />
+                    </td>
                     <td className="px-3 py-2 tabular-nums text-gray-400">
                       {s.rank}
                       <span className="text-[10px] text-gray-600">
@@ -909,7 +968,7 @@ function Explorer({ model }: { model: IncomeModel }) {
                   </tr>,
                   isOpen && (
                     <tr key={`${c.name}-detail`} className="bg-cardHover/60">
-                      <td colSpan={16} className="px-4 py-4">
+                      <td colSpan={17} className="px-4 py-4">
                         <Detail s={s} />
                       </td>
                     </tr>
@@ -930,6 +989,13 @@ function Explorer({ model }: { model: IncomeModel }) {
   );
 }
 
-export function IncomeDesignExplorer({ model }: { model: IncomeModel }) {
-  return <Explorer model={model} />;
+export function IncomeDesignExplorer({
+  model,
+  picks,
+}: {
+  model: IncomeModel;
+  /** null = 읽지 못함(빈 배열 = 관심 없음) */
+  picks: IncomePick[] | null;
+}) {
+  return <Explorer model={model} picks={picks} />;
 }

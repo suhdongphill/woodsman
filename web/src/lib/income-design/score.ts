@@ -140,6 +140,8 @@ export interface ScoredCompany {
   reliability: Reliability;
   /** 자동 채점(auto-score.ts) — 붙이는 것은 부르는 쪽이 한다 */
   auto?: AutoScore;
+  /** 관리자 관심 표시 — 붙이는 것은 부르는 쪽이 한다 */
+  picked?: boolean;
 }
 
 // 부동소수 비교 오차(80.05 vs 80.04999…)로 순위가 갈리지 않게 한다. 엑셀 RANK는 표시값이 아니라 값으로 비교한다.

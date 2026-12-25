@@ -58,6 +58,8 @@ export interface ExploreFilter {
   noFlags: boolean;
   /** 자동 약점(weakness.ts)이 있는 종목 숨기기 */
   noWeakness?: boolean;
+  /** 관심 표시한 종목만 */
+  onlyPicked?: boolean;
 }
 
 export const DEFAULT_FILTER: ExploreFilter = {
@@ -120,6 +122,7 @@ export function explore(all: ScoredCompany[], f: ExploreFilter, sort: SortKey, d
     if (f.reliabilities.length && !f.reliabilities.includes(s.reliability)) return false;
     if (f.minFinal !== null && s.final < f.minFinal) return false;
     if (f.noFlags && s.flags.length > 0) return false;
+    if (f.onlyPicked && !s.picked) return false;
     if (f.noWeakness && weaknesses(c).length > 0) return false;
     if (f.minYield !== null) {
       if (c.dividendYield === null) {

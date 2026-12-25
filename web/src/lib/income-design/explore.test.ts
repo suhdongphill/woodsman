@@ -97,3 +97,11 @@ describe("판정 개수", () => {
     expect(v["핵심 후보"] + v["통과"] + v["주의"] + v["제외"]).toBe(4);
   });
 });
+
+describe("관심만 보기", () => {
+  it("표시한 종목만 남는다", () => {
+    const marked = all.map((s, i) => ({ ...s, picked: i === 0 }));
+    const r = explore(marked, { ...DEFAULT_FILTER, onlyPicked: true }, "final");
+    expect(r.rows.map((s) => s.company.name)).toEqual([marked[0].company.name]);
+  });
+});

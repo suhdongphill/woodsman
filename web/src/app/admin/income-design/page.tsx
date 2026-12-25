@@ -3,7 +3,8 @@ import { AdminPageHeader, AdminShell } from "@/components/layout/AdminPageHeader
 import { EmptyState } from "@/components/ui/Card";
 import { requireAdmin } from "@/lib/session";
 import { assembleModel } from "@/lib/income-design/assemble";
-import { loadLatestIncomeRun } from "@/features/income-design/repository";
+import type { IncomePick } from "@/lib/income-design/picks";
+import { loadIncomePicks, loadLatestIncomeRun } from "@/features/income-design/repository";
 import { IncomeDesignExplorer } from "@/features/income-design/ui/IncomeDesignExplorer";
 
 export const metadata: Metadata = { title: "배당주 인컴 설계" };
@@ -20,6 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function AdminIncomeDesignPage() {
   await requireAdmin("/admin/income-design");
 
+  // ⚠ 관심을 못 읽었다고 표까지 죽이지 않는다. 대신 null로 넘겨 화면이 「읽지 못함」을 말한다(「관심 없음」과 다르다).
+  let picks: IncomePick[] | null = null;
+  try {
+    picks = await loadIncomePicks();
+  } catch (error) {
+    console.error("[income-design] 관심 표시를 읽지 못했다", error);
+  }
+
   let body: React.ReactNode;
   try {
     const latest = await loadLatestIncomeRun();
@@ -33,7 +42,7 @@ export default async function AdminIncomeDesignPage() {
     } else {
       const r = assembleModel(latest.run, latest.rows);
       if (r.ok) {
-        body = <IncomeDesignExplorer model={r.model} />;
+        body = <IncomeDesignExplorer model={r.model} picks={picks} />;
       } else {
         console.error("[income-design] 실행을 조립하지 못했다", latest.run.id, r.errors);
         body = (
