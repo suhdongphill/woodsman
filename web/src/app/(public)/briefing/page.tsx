@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function BriefingListPage() {
+  // ⚠ 못 읽으면 던져서 `(public)/error.tsx`가 뜬다 — 아래 「없습니다」는 정말 없을 때만 보인다.
   const list = await loadPublishedBriefings();
 
   return (

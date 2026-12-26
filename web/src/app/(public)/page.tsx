@@ -136,8 +136,11 @@ export default async function HomePage() {
     loadLatestNews(6),
     // 유동성 카드 해석 팝업의 2부 — 가장 최근 「그날의 분석」
     loadLatestAnalysis(),
-    // 오늘의 브리핑 — 최신 공개 1편(못 읽으면 빈 목록 + console.error · 블록만 빠진다)
-    loadPublishedBriefings(HOME_BRIEFING_COUNT),
+    // 오늘의 브리핑 — 최신 공개 1편. ⚠ 못 읽어도 홈 전체를 죽이지 않는다(로그를 남기고 블록만 뺀다)
+    loadPublishedBriefings(HOME_BRIEFING_COUNT).catch((error) => {
+      console.error("[home] 브리핑을 읽지 못했다 — 홈 「브리핑」 블록을 뺀다", error);
+      return [];
+    }),
   ]);
   /**
    * 블로그 글 목록 — ⚠ 보조 콘텐츠라 읽기 실패로 **홈 전체를 죽이지 않는다.** 대신 로그를 남기고 블록만 뺀다.

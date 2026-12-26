@@ -27,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     loadPublishedSummaries(200),
     loadPublishedReportFiles(),
     loadMaxDates(),
+    // ⚠ 못 읽으면 사이트맵 전체가 500이다 — 브리핑이 빠진 목록을 정상(200)으로 내보내지 않는다.
     loadPublishedBriefings(400),
     loadPublishedJournal(),
     countPublicIncome(),

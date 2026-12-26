@@ -2,7 +2,7 @@
  * 오늘의 브리핑 DB 접근. 기사 꼴과 거르는 규칙은 `lib/briefing/article.ts`(순수 · 테스트)가 원본이다.
  *
  * ⚠ 공개본만 저장한다 — 원고 원문(SNS 출처가 섞인 것)은 DB에 두지 않는다.
- * ⚠ 읽다 실패하면 빈 목록을 내되 **반드시 console.error**를 남긴다(CLAUDE.md §3 — 「없음」과 「못 읽음」을 가른다).
+ * ⚠ 읽기 실패는 여기서 삼키지 않고 **던진다**(CLAUDE.md §3 — 「없음」과 「못 읽음」을 가른다). 블록만 뺄지 화면을 멈출지는 부르는 쪽이 정한다.
  */
 import { execute, queryAll, queryOne } from "@/lib/d1";
 import type { BriefingArticle } from "@/lib/briefing/article";
@@ -55,18 +55,16 @@ function toBriefing(r: Row): StoredBriefing | null {
 
 const COLUMNS = "date, headline, article, status, editor, editNote, sourceName, publishedAt, updatedAt";
 
-/** 공개된 것 — 최신순. */
+/**
+ * 공개된 것 — 최신순. ⚠ 못 읽으면 던진다. 빈 목록으로 바꾸면 `/briefing`이 「공개된 브리핑이 없습니다」라고 거짓말을 한다
+ * (2026-12-26 빈 DB 시험에서 잡힘).
+ */
 export async function loadPublishedBriefings(limit = 60): Promise<StoredBriefing[]> {
-  try {
-    const rows = await queryAll<Row>(
-      `SELECT ${COLUMNS} FROM Briefing WHERE status = 'PUBLISHED' ORDER BY date DESC LIMIT ?`,
-      [limit],
-    );
-    return rows.map(toBriefing).filter((b): b is StoredBriefing => !!b);
-  } catch (error) {
-    console.error("[briefing] 공개 목록을 읽지 못했다", error);
-    return [];
-  }
+  const rows = await queryAll<Row>(
+    `SELECT ${COLUMNS} FROM Briefing WHERE status = 'PUBLISHED' ORDER BY date DESC LIMIT ?`,
+    [limit],
+  );
+  return rows.map(toBriefing).filter((b): b is StoredBriefing => !!b);
 }
 
 /** 관리자 목록 — 초안 포함. */
