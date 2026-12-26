@@ -36,6 +36,42 @@ function ChangeNote({ view }: { view: IndicatorView }) {
   );
 }
 
+/** 잔액 변화 두 줄(2026-12-26). 화면에서 0.0%로 보이는 변화에는 부호를 붙이지 않는다. */
+function BalanceTrend({ view }: { view: IndicatorView }) {
+  const t = view.balanceTrend;
+  if (!t) return null;
+  const pct = (v: number) => {
+    const s = Math.abs(v).toFixed(1);
+    return `${s === "0.0" ? "" : v > 0 ? "+" : "−"}${s}%`;
+  };
+  const parts = ([["7일", t.d7], ["30일", t.d30], ["1년", t.d365]] as const).filter(([, v]) => v !== undefined);
+  return (
+    <div className="mt-1.5 text-[12px] tabular-nums text-gray-400">
+      {parts.length > 0 && (
+        <p>
+          {parts.map(([label, v], i) => (
+            <span key={label}>
+              {i > 0 && " · "}
+              {label} <strong className="text-gray-300">{pct(v!)}</strong>
+            </span>
+          ))}
+        </p>
+      )}
+      <p>
+        {t.peakDate === view.asOf ? (
+          "지금이 최고치입니다"
+        ) : (
+          <>
+            최고치 {formatIndicatorValue(view.indicator, t.peak)}
+            <span className="text-gray-500"> ({t.peakDate})</span> 대비{" "}
+            <strong className="text-gray-300">{pct(t.fromPeak)}</strong>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 export function IndicatorCard({ view }: { view: IndicatorView }) {
   const { indicator } = view;
   const baseline = chartBaseline(indicator);
@@ -119,6 +155,8 @@ export function IndicatorCard({ view }: { view: IndicatorView }) {
           </strong>
         </p>
       )}
+
+      <BalanceTrend view={view} />
 
       {indicator.stateDependency && <StateDependencyNote text={indicator.stateDependency} />}
 

@@ -225,6 +225,28 @@ export function changeFromLow52w(
   return { low: low.value, lowDate: low.date, change: last.value - low.value, asOf: last.date };
 }
 
+/**
+ * ⭐ 잔액의 변화율과 고점 대비(2026-12-26 · 신용 스트레스 요청 ②). 변화율은 %.
+ * ⚠ **정확히 n일 전** 관측만 쓴다. 그날이 비면 그 칸이 없다 — 이웃 날로 대신하지 않는다.
+ * ⚠ 고점은 이 계열이 가진 이력 전체의 최고다. 같은 값이면 먼저 온 날.
+ */
+export function balanceTrend(
+  points: SeriesPoint[],
+): { d7?: number; d30?: number; d365?: number; peak: number; peakDate: string; fromPeak: number } | undefined {
+  const last = latestPoint(points);
+  if (!last || !(last.value > 0)) return undefined;
+  const at = new Map(points.map((p) => [p.date, p.value]));
+  const back = (n: number) => {
+    const v = at.get(new Date(Date.parse(`${last.date}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10));
+    return v !== undefined && v > 0 ? (last.value / v - 1) * 100 : undefined;
+  };
+  const peak = points.reduce((a, b) => (b.value > a.value ? b : a));
+  return {
+    d7: back(7), d30: back(30), d365: back(365),
+    peak: peak.value, peakDate: peak.date, fromPeak: (last.value / peak.value - 1) * 100,
+  };
+}
+
 export function annualizedChange(
   raw: SeriesPoint[],
   months: 3 | 6,

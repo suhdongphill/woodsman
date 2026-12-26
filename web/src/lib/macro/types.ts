@@ -192,6 +192,11 @@ export type MacroIndicator = {
    * ⚠ `%p` 단위(가산금리) · 일간 지표만 — bp 환산이 `%p` × 100이라 다른 단위에 걸면 틀린 숫자가 된다(`validateSectors`가 막는다).
    */
   fromLow52w?: boolean;
+  /**
+   * ⭐ 카드에 「7일·30일·1년 변화 / 고점 대비」 두 줄을 더 보인다(2026-12-26 · `series.ts` `balanceTrend`).
+   * ⚠ 매일 값이 있는 **잔액**(levelB · 일간)에만 — 비율(%)에 걸면 「%의 %」가 된다(`validateSectors`가 막는다).
+   */
+  balanceTrend?: boolean;
   /** 값 뒤에 붙는 단위 */
   unit: string;
   decimals: number;

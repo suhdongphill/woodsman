@@ -152,6 +152,9 @@ export function validateSectors(sectors: MacroSector[] = MACRO_SECTORS): string[
       if (i.fromLow52w && (i.unit !== "%p" || i.freq !== "d")) {
         problems.push(`${i.key}: 52주 저점 대비(fromLow52w)는 %p 단위 일간 지표에만 붙인다`);
       }
+      if (i.balanceTrend && (i.transform !== "levelB" || i.freq !== "d")) {
+        problems.push(`${i.key}: 잔액 변화(balanceTrend)는 일간 잔액(transform levelB)에만 붙인다`);
+      }
       if (!/^https:\/\//.test(i.url)) problems.push(`${i.key}: 출처 링크가 없다`);
       if (!i.what || !i.why || !i.read) problems.push(`${i.key}: 초보자 설명(3줄)이 비었다`);
 
