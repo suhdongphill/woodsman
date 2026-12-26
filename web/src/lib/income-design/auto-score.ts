@@ -1,5 +1,5 @@
 /**
- * 배당주 인컴 모델 — 자동 채점 v2(S3 · 2026-12-25 · v2 2026-12-26). 원자료(auto·dart) → 항목 점수 0~100 → 가중점수 − 감점.
+ * 배당주 인컴 모델 — 자동 채점 v3(S3 · 2026-12-25 · v2·v3 2026-12-26). 원자료(auto·dart) → 항목 점수 0~100 → 가중점수 − 감점.
  *
  * ⚠ 구간 값을 지어내지 않는다(설계서 §4). 그래서 두 가지 변환만 쓴다:
  *   ① 백분위 — 같은 실행의 후보군 안에서 몇 번째인가(0 = 가장 불리 · 100 = 가장 유리 · 동점은 가운데 순위).
@@ -14,13 +14,15 @@
  *     v2: 자본비율은 점수가 아니라 **조건**이다. 요구 수준에 못 미치면 순위를 매기지 않는다(`bank-capital.ts` 머리에 근거).
  *   - 최대주주 지분율(높은 것이 좋은지 나쁜지 근거가 없다) → 유동성만 본다.
  *   - 「보유분 소각 중심」·「전망 하향」·「일회성 이익」·자회사 의존도 감점(자료나 임계 근거가 없다).
+ * v3: 유동성은 거래대금 **20일 평균**이다. 하루치는 평균의 0.26~7.6배로 흔들렸다(12/24 · 58종목).
+ *   ⚠ 20일 평균이 하나라도 있는 실행에서는 하루치를 섞지 않는다(없는 종목은 결측). 옛 실행만 하루치로 읽는다.
  * 감점 폭·상한·가중치는 조언자(muse) 채택값(params·weights)을 그대로 쓴다.
  */
 import { capitalShortfall } from "./bank-capital";
 import { flowVerdict, redFlagPenalty, type RedFlag } from "./score";
 import { SCORE_KEYS, type Company, type ModelParams, type ScoreKey, type Weights } from "./types";
 
-export const AUTO_SCORE_VERSION = "auto-v2";
+export const AUTO_SCORE_VERSION = "auto-v3";
 
 export interface AutoPart {
   label: string;
@@ -96,6 +98,11 @@ export function autoScoreAll(companies: Company[], opt: { weights: Weights; para
     };
   };
 
+  const eok = (v: number) => `${v.toLocaleString()}억`;
+  const turnover = companies.some((c) => c.auto?.tradingValue20)
+    ? ranked("거래대금(20일 평균)", (c) => c.auto?.tradingValue20?.avgEok ?? null, eok)
+    : ranked("거래대금(하루치)", (c) => c.auto?.tradingValueEok ?? null, eok);
+
   const rules: Record<ScoreKey, ((c: Company) => AutoPart)[]> = {
     dividend: [ranked("배당수익률", trailingYield, (v) => pct(v)), noCutPart],
     stability: [ranked("부채비율(낮을수록)", debtRatio, (v) => pct(v, 0), true)],
@@ -105,7 +112,7 @@ export function autoScoreAll(companies: Company[], opt: { weights: Weights; para
       ranked("추정 이익수익률(E)", earningsYield, (v) => pct(v)),
     ],
     valueUp: [valueUpPart],
-    liquidityGovernance: [ranked("거래대금(하루치)", (c) => c.auto?.tradingValueEok ?? null, (v) => `${v.toLocaleString()}억`)],
+    liquidityGovernance: [turnover],
     flow: [ranked("외국인+기관 20일 ÷ 시총", flowToCap, (v) => pct(v, 2))],
   };
 

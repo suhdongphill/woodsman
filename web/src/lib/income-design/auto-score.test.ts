@@ -59,6 +59,14 @@ describe("autoScoreAll", () => {
     ]);
     expect(["가", "나", "다"].map((n) => r.get(n)!.items.dividend.score)).toEqual([0, 100, null]);
   });
+  it("유동성은 20일 평균으로 · 하루치와 섞지 않는다 · 옛 실행만 하루치", () => {
+    const tv = (avgEok: number) => ({ avgEok, from: "2026-11-27", to: "2026-12-24" });
+    const r = run([co("가", { tradingValueEok: 1, tradingValue20: tv(90) }), co("나", { tradingValueEok: 50, tradingValue20: tv(10) }), co("다", { tradingValueEok: 999 })]);
+    expect(["가", "나", "다"].map((n) => r.get(n)!.items.liquidityGovernance.score)).toEqual([100, 0, null]);
+    expect(r.get("가")!.items.liquidityGovernance.parts[0].label).toBe("거래대금(20일 평균)");
+    const old = run([co("가", { tradingValueEok: 1 }), co("나", { tradingValueEok: 50 })]);
+    expect(old.get("나")!.items.liquidityGovernance).toMatchObject({ score: 100, parts: [{ label: "거래대금(하루치)" }] });
+  });
   it("환원 공시는 셋 중 확인된 비율 · 감점은 상한까지", () => {
     const c = co("가", { flow20: { foreignM: -1, instM: -1, from: null, to: null } }, {
       buyback: { count: 1, amountEok: 10, items: [] },

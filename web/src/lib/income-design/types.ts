@@ -80,7 +80,10 @@ export interface AutoMetrics {
   price: number | null;
   priceAsOf: string | null;
   marketCapEok: number | null;
+  /** 최신일 하루치. ⚠ 대체거래소 몫이 섞여 있어 아래 20일 평균과 견주지 않는다 */
   tradingValueEok: number | null;
+  /** 거래소 20거래일 평균 거래대금(억원 · 종가×거래량). 옛 실행에는 없다 */
+  tradingValue20?: { avgEok: number; from: string; to: string } | null;
   per: number | null;
   fper: number | null;
   pbr: number | null;

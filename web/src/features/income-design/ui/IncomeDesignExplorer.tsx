@@ -473,7 +473,9 @@ function Detail({ s }: { s: ScoredCompany }) {
               가격 {c.auto.price?.toLocaleString() ?? "—"}원 · DPS{" "}
               {c.auto.dpsTrailing?.toLocaleString() ?? "—"}원 · PER{" "}
               {num(c.auto.per)} · 추정PER {num(c.auto.fper)} · 거래대금{" "}
-              {eokText(c.auto.tradingValueEok)}
+              {c.auto.tradingValue20
+                ? `${eokText(c.auto.tradingValue20.avgEok)}(20일 평균)`
+                : `${eokText(c.auto.tradingValueEok)}(하루치)`}
               {c.auto.errors.length > 0 && (
                 <span className="block text-yellow-400/90">
                   못 받은 것: {c.auto.errors.join(" · ")}
