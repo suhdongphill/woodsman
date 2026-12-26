@@ -146,6 +146,19 @@ try {
     else ok("주도주", `볼트와 운영이 같다 (${c})`);
   } else warn("주도주", `볼트 파일이 없다 — ${leadersFile}`);
 
+  /**
+   * 은행지주 자본비율(자동 채점 v2 · 2026-12-26) — 금감원이 분기마다 PDF로 내서 **수동 입력**이다.
+   *   발표가 분기 말 뒤 두세 달 걸린다(2026년 9월 말 → 11/30). 다음 분기 말 + 95일이 지나도 그대로면 알린다.
+   */
+  const capFile = `${VAULT}/_data/fss-bank-capital.json`;
+  if (existsSync(capFile)) {
+    const { asOf } = JSON.parse(readFileSync(capFile, "utf8"));
+    const [y, m] = asOf.split("-").map(Number);
+    const due = new Date(Date.UTC(y, m + 3, 0) + 95 * 86_400_000);
+    if (Date.now() > due.getTime()) warn("은행 자본비율", `금감원 자본비율이 ${asOf}에 멈춰 있다 — 새 발표를 넣을 때`);
+    else ok("은행 자본비율", `${asOf} 기준 · 다음 입력 기한 ${due.toISOString().slice(0, 10)}`);
+  } else warn("은행 자본비율", `볼트 파일이 없다 — ${capFile}`);
+
   const pf = `${VAULT}/_data/portfolio.json`;
   if (existsSync(pf)) {
     const p = JSON.parse(readFileSync(pf, "utf8"));

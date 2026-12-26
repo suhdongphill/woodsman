@@ -118,6 +118,26 @@ export interface BankHealth {
   reportPeriod: string;
 }
 
+/**
+ * 은행지주 자본비율과 요구 수준(2026-12-26 · 볼트 `_data/fss-bank-capital.json`) — 금융감독원 분기 발표. 비율은 소수.
+ * ⚠ DART 값(`BankHealth`)과 조금 다를 수 있다(둘 다 잠정). 7곳을 같은 표로 보려고 이 값을 쓴다.
+ */
+export interface BankCapital {
+  /** 기준 분기 말 「2026-09」 */
+  asOf: string;
+  provisional: boolean;
+  cet1: number;
+  tier1: number;
+  total: number;
+  /** 완충자본을 포함한 요구 수준 */
+  reqCet1: number;
+  reqTier1: number;
+  reqTotal: number;
+  publishedAt: string;
+  src: string;
+  url: string;
+}
+
 export interface DartMetrics {
   dividend: {
     fy: number;
@@ -153,6 +173,8 @@ export interface Company {
   auto?: AutoMetrics | null;
   /** DART 원자료 — 아직 수집 전이면 없다 */
   dart?: DartMetrics | null;
+  /** 은행지주만. 옛 실행에는 없다 */
+  bankCapital?: BankCapital | null;
   stockCode: string | null;
   sector: Sector;
   coreBusiness: string | null;

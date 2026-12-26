@@ -16,7 +16,7 @@ import { Card, EmptyState } from "@/components/ui/Card";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { cx } from "@/lib/format";
 import type {
-  BankHealth,
+  Company,
   IncomeModel,
   Reliability,
   Sector,
@@ -47,6 +47,7 @@ import {
   uncheckedConditions,
   weaknesses,
 } from "@/lib/income-design/weakness";
+import { capitalLines, capitalShortfall } from "@/lib/income-design/bank-capital";
 import { PickStar } from "./PickStar";
 import { PortfolioPicker } from "./PortfolioPicker";
 
@@ -245,24 +246,42 @@ function AutoBreakdown({ a }: { a: AutoScore }) {
   );
 }
 
-/** 금융지주 건전성 — 지금 값과 직전 연말. 은행과 비은행은 자본비율의 자가 달라 이름을 다르게 적는다. */
-function BankLine({ b }: { b: BankHealth }) {
-  const part = (label: string, now: number | null, prev: number | null) =>
-    `${label} ${pct(now, 2)}${now !== null && prev !== null ? `(직전 연말 ${pct(prev, 2)})` : ""}`;
+/** 금융지주 건전성 — 자본비율은 요구 수준과 함께(점수가 아니라 조건). 은행과 비은행은 자가 달라 이름을 다르게 적는다. */
+function BankLines({ c }: { c: Company }) {
+  const lines = capitalLines(c);
+  const short = capitalShortfall(c);
+  const cap = c.bankCapital;
+  const b = c.dart?.bank;
+  const note = "text-gray-500";
   return (
-    <p className="text-gray-300">
-      {b.kind === "bank"
-        ? [
-            part("보통주자본비율", b.cet1, b.cet1Prev),
-            part("총자본비율", b.capital, b.capitalPrev),
-            part("부실채권 비율", b.npl, b.nplPrev),
-          ].join(" · ")
-        : `${part("필요자본 대비 자기자본", b.capital, b.capitalPrev)} · 은행지주의 자본비율과 다른 지표`}
-      <span className="text-gray-500">
-        {" "}
-        ({b.reportPeriod} 보고서 · 그룹 기준{b.provisional ? " · 잠정치" : ""})
-      </span>
-    </p>
+    <>
+      {lines.length > 0 ? (
+        <p className={short ? "text-red-300" : "text-gray-300"}>
+          {lines.map((l) => `${l.label} ${pct(l.value, 2)}(요구 ${pct(l.required, 1)})`).join(" · ")} →{" "}
+          {short ? "요구 수준에 못 미침 · 배당이 제한될 수 있음" : "요구 수준을 지킴"}
+          <span className={note}>
+            {" "}
+            {cap ? (
+              <>
+                (<a href={cap.url} target="_blank" rel="noopener noreferrer" className="underline">{cap.src}</a> · {cap.asOf} 기준
+                {cap.provisional ? " · 잠정치" : ""})
+              </>
+            ) : (
+              `(${b?.reportPeriod} 보고서 · 은행지주의 자본비율과 다른 지표)`
+            )}
+          </span>
+        </p>
+      ) : (
+        <p className="text-yellow-400">자본비율이 요구 수준을 지키는지 확인하지 못했습니다.</p>
+      )}
+      {b?.kind === "bank" && (
+        <p className="text-gray-300">
+          부실채권 비율 {pct(b.npl, 2)}
+          {b.npl !== null && b.nplPrev !== null ? `(직전 연말 ${pct(b.nplPrev, 2)})` : ""}
+          <span className={note}> ({b.reportPeriod} 보고서 · 그룹 기준)</span>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -356,7 +375,7 @@ function Detail({ s }: { s: ScoredCompany }) {
                 : pct(d.finance?.debtRatio ?? null, 0)}{" "}
               · ROE {pct(d.finance?.roe ?? null)}
             </p>
-            {d.bank && <BankLine b={d.bank} />}
+            {c.sector === "금융지주" && <BankLines c={c} />}
             <p className="text-gray-400">
               직전 분기 순이익{" "}
               {d.lastQuarter
@@ -928,6 +947,9 @@ function Explorer({
                           <span className="block text-[10px] text-muted">
                             {s.auto.rank}위 · 반영 {pct(s.auto.coverage, 0)}
                           </span>
+                          {c.sector === "금융지주" && s.auto.items.stability.score === null && (
+                            <span className="block text-[10px] text-muted">재무안정성 빼고 채점</span>
+                          )}
                         </>
                       ) : (
                         <span

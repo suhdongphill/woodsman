@@ -100,10 +100,10 @@ export function uncheckedConditions(c: Company): string[] {
   if (c.auto?.epsGrowthNext == null) out.push("차년 이익 전망");
   if (c.sector === "금융지주") {
     const b = d?.bank;
-    if (b?.capital == null) out.push("자본비율");
+    if (b?.capital == null && !c.bankCapital) out.push("자본비율");
     // 비은행 금융지주(증권·보험 중심)는 은행 지표의 대상이 아니다 — 「못 봤다」가 아니라 해당이 없다.
     if (b?.kind !== "nonbank") {
-      if (b?.cet1 == null) out.push("보통주자본비율(그룹)");
+      if (b?.cet1 == null && !c.bankCapital) out.push("보통주자본비율(그룹)");
       if (b?.npl == null) out.push("부실채권 비율(그룹)");
     }
   }

@@ -1,5 +1,5 @@
 /**
- * 배당주 인컴 모델 — 자동 채점 v1(S3 · 2026-12-25). 원자료(auto·dart) → 항목 점수 0~100 → 가중점수 − 감점.
+ * 배당주 인컴 모델 — 자동 채점 v2(S3 · 2026-12-25 · v2 2026-12-26). 원자료(auto·dart) → 항목 점수 0~100 → 가중점수 − 감점.
  *
  * ⚠ 구간 값을 지어내지 않는다(설계서 §4). 그래서 두 가지 변환만 쓴다:
  *   ① 백분위 — 같은 실행의 후보군 안에서 몇 번째인가(0 = 가장 불리 · 100 = 가장 유리 · 동점은 가운데 순위).
@@ -11,16 +11,16 @@
  *   결측 규칙만 두면 배당 없는 종목이 배당 항목을 건너뛰고 인컴 1위가 된다(2026-12-25 대조에서 실제로 나왔다).
  * ⚠ 일부러 뺀 것:
  *   - 금융지주 부채비율(은행 부채 구조) → 재무안정성은 결측으로 둔다.
- *     건전성(자본비율·부실채권)은 2026-12-25부터 모으지만 점수에는 넣지 않는다: 9곳 안의 백분위를 다른 업종의 부채비율 백분위와
- *     섞을 수 없고, 항목이 회사마다 비어 있다. 넣으려면 자동 점수의 새 판(v2)으로 근거와 함께.
+ *     v2: 자본비율은 점수가 아니라 **조건**이다. 요구 수준에 못 미치면 순위를 매기지 않는다(`bank-capital.ts` 머리에 근거).
  *   - 최대주주 지분율(높은 것이 좋은지 나쁜지 근거가 없다) → 유동성만 본다.
  *   - 「보유분 소각 중심」·「전망 하향」·「일회성 이익」·자회사 의존도 감점(자료나 임계 근거가 없다).
  * 감점 폭·상한·가중치는 조언자(muse) 채택값(params·weights)을 그대로 쓴다.
  */
+import { capitalShortfall } from "./bank-capital";
 import { flowVerdict, redFlagPenalty, type RedFlag } from "./score";
 import { SCORE_KEYS, type Company, type ModelParams, type ScoreKey, type Weights } from "./types";
 
-export const AUTO_SCORE_VERSION = "auto-v1";
+export const AUTO_SCORE_VERSION = "auto-v2";
 
 export interface AutoPart {
   label: string;
@@ -138,7 +138,7 @@ export function autoScoreAll(companies: Company[], opt: { weights: Weights; para
       penalty,
       final: weighted === null ? null : weighted - penalty,
       coverage: total > 0 ? covered / total : 0,
-      unranked: (trailingYield(c) ?? 0) > 0 ? null : "최근 현금배당이 확인되지 않음",
+      unranked: (trailingYield(c) ?? 0) > 0 ? capitalShortfall(c) : "최근 현금배당이 확인되지 않음",
       rank: null,
     });
   }
