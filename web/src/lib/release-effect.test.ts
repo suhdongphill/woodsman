@@ -78,6 +78,22 @@ describe("전후 합계", () => {
   });
 });
 
+describe("재지 않은 기간과는 비교하지 않는다 (2026-12-26 실제 누름)", () => {
+  const base = { before: 0, after: 40, daysSinceRelease: 30, overlappingReleases: 0, metricSince: "2026-12-27" };
+
+  it("⚠ 앞 창에 재지 않은 날이 있으면 판정하지 않는다 — 0에서 늘었다고 말하지 않는다", () => {
+    expect(judgeEffect({ ...base, releaseDay: "2027-01-09" }).kind).toBe("no-baseline");
+  });
+
+  it("앞 창이 다 차면 평소처럼 판정한다", () => {
+    expect(judgeEffect({ ...base, before: 20, releaseDay: "2027-01-10" }).kind).toBe("measured");
+  });
+
+  it("시작일을 넘기지 않으면(조회 지표) 예전과 같다", () => {
+    expect(judgeEffect({ ...base, before: 20, metricSince: undefined, releaseDay: "2026-12-01" }).kind).toBe("measured");
+  });
+});
+
 describe("날짜 계산", () => {
   it("일 단위로 민다", () => {
     expect(shiftDay("2026-08-30", -14)).toBe("2026-08-16");

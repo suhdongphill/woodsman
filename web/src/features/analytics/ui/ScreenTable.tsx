@@ -50,7 +50,7 @@ export function ScreenTable({ rows }: { rows: EngagementView[] }) {
             <Th className="text-right">이탈</Th>
             <Th className="text-right">끝까지</Th>
             <Th className="text-right">읽음</Th>
-            <Th className="text-right">티스토리</Th>
+            <Th className="text-right">티스토리 누름</Th>
             <Th className="text-right">우선순위</Th>
           </Tr>
         </thead>

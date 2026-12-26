@@ -1,9 +1,11 @@
 import { Card, CardTitle } from "@/components/ui/Card";
 import { ExternalIcon } from "@/components/icons";
 import { loadClickStats } from "@/lib/outbound-repo";
+import { PRESS_SINCE } from "@/lib/press";
 
 /**
  * 티스토리로 넘어간 클릭 — 이 사이트의 **1순위 성과 지표**.
+ * 2026-12-26부터 「브라우저에서 실제로 누른 수」다(`lib/press.ts`). 옛 숫자는 참고로만 보인다.
  *
  * 페이지뷰나 체류시간이 아니라 "몇 명이 블로그로 갔나"를 본다.
  * 사이트의 목적이 트래픽 유도이므로, 이 숫자가 늘지 않으면 다른 지표가 좋아도 의미가 없다.
@@ -38,7 +40,10 @@ export async function OutboundStats() {
           {stats.recent.map((row) => (
             <li key={row.date} className="flex items-center justify-between text-[12px]">
               <span className="text-muted tabular-nums">{row.date}</span>
-              <span className="tabular-nums text-gray-300">{row.count.toLocaleString("ko-KR")}회</span>
+              <span className="tabular-nums text-gray-300">
+                {row.date < PRESS_SINCE && row.press === 0 ? "집계 전" : `${row.press.toLocaleString("ko-KR")}회`}
+                <span className="ml-2 text-gray-500">주소 열림 {row.requests.toLocaleString("ko-KR")}</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -50,18 +55,15 @@ export async function OutboundStats() {
       </p>
 
       <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-        ⚠ <strong className="text-gray-400">조회 수와 나란히 비교하지 마세요.</strong> 조회는 같은
-        탭·같은 화면에서 한 번만 세고(새로고침 뻥튀기 방지), 클릭은 나가는 요청마다 셉니다. 한 사람이
-        한 번 보고 두 번 누르면 조회 1 · 클릭 2가 맞습니다.
+        방문자가 링크를 <strong className="text-gray-400">실제로 누른 수</strong>입니다. {PRESS_SINCE}부터
+        하루가 온전히 집계됩니다. RSS 리더에서 누른 것은 들어가지 않습니다.
       </p>
 
-      {stats.botWeek > 0 && (
-        <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-          최근 7일에 봇·미리받기로 들어와 <strong className="text-gray-400">세지 않은 요청이{" "}
-          {stats.botWeek.toLocaleString("ko-KR")}건</strong>입니다. 2026-09-18 이전 수치에는 이것이
-          섞여 있어 그 앞뒤를 곧바로 비교할 수 없습니다.
-        </p>
-      )}
+      <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
+        ⚠ 「주소 열림」은 예전에 클릭으로 보여 드리던 수입니다. 링크를 훑는 자동 방문이 섞여 있어
+        성과로 읽지 않습니다. 최근 7일 {stats.requestWeek.toLocaleString("ko-KR")}건이고, 봇·미리받기로
+        따로 걸러 낸 것이 {stats.botWeek.toLocaleString("ko-KR")}건 더 있습니다.
+      </p>
     </Card>
   );
 }

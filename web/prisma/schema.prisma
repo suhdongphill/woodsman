@@ -477,6 +477,9 @@ model OutboundClick {
   /// ⚠ 봇·프리페치라서 **세지 않은** 수. 버리지 않고 따로 담는다 —
   /// 조용히 버리면 우리가 무엇을 얼마나 걸렀는지 영영 모른다.
   botCount Int    @default(0)
+  /// 사람이 화면에서 **실제로 누른** 수(2026-12-26 · lib/press.ts). 대표 지표는 이 값이다.
+  /// ⚠ count는 /go/ 주소를 연 요청 수라 자동 방문이 섞여 있다. 둘을 더하지 않는다.
+  pressCount Int  @default(0)
 
   updatedAt DateTime @updatedAt
 
@@ -771,6 +774,8 @@ model OutboundSource {
   /// 집계 날짜 (KST 기준 YYYY-MM-DD)
   date   String
   count  Int    @default(0)
+  /// 실제로 누른 수(OutboundClick.pressCount와 같은 규칙)
+  pressCount Int @default(0)
 
   updatedAt DateTime @updatedAt
 

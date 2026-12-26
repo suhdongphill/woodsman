@@ -114,7 +114,7 @@ export async function loadPathStats(days = 30, now = new Date()): Promise<PathSt
       [from],
     ),
     queryAll<{ path: string; clicks: number }>(
-      `SELECT path, SUM(count) AS clicks FROM OutboundSource WHERE date >= ? GROUP BY path`,
+      `SELECT path, SUM(pressCount) AS clicks FROM OutboundSource WHERE date >= ? GROUP BY path`,
       [from],
     ),
   ]);

@@ -12,6 +12,7 @@ import {
   sumAround,
 } from "@/lib/release-effect";
 import { loadClickDaily } from "@/lib/outbound-repo";
+import { PRESS_SINCE } from "@/lib/press";
 import { loadViewDaily } from "@/features/analytics/repository";
 import { loadReleases } from "@/features/release/repository";
 import { deleteReleaseAction } from "@/features/release/actions";
@@ -109,6 +110,9 @@ export default async function AdminReleasesPage() {
               after,
               daysSinceRelease: daysSince(day, today),
               overlappingReleases: overlapping,
+              releaseDay: day,
+              // 조회 지표는 자가 바뀌지 않았다 — 클릭만 새 집계 시작일을 본다.
+              metricSince: r.metric === "VIEWS" ? undefined : PRESS_SINCE,
             });
 
             return (

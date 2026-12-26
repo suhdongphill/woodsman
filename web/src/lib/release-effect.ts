@@ -6,13 +6,14 @@
  *
  * ## ⚠ 이 파일의 절반은 "말하지 않기"다
  * 이 사이트는 방문이 적다. **적은 표본에서 그럴듯한 결론을 내는 것이 가장 큰 위험**이고,
- * 한 번 그렇게 내린 결론은 다음 결정을 통째로 오염시킨다. 그래서 판정은 네 갈래이고
- * 그중 셋이 **"아직 말할 수 없다"** 이다.
+ * 한 번 그렇게 내린 결론은 다음 결정을 통째로 오염시킨다. 그래서 판정은 다섯 갈래이고
+ * 그중 넷이 **"아직 말할 수 없다"** 이다.
  *
  * 1. `too-early` — 후 기간이 아직 안 찼다
  * 2. `too-few` — 표본이 너무 적다
  * 3. `overlapping` — 같은 창에 다른 릴리스가 겹쳤다. **무엇 때문인지 모른다**
- * 4. `measured` — 여기서만 숫자를 말한다
+ * 4. `no-baseline` — 비교할 앞 기간에 그 지표를 재지 않았다
+ * 5. `measured` — 여기서만 숫자를 말한다
  *
  * ⚠ **인과가 아니라 동시 발생이다.** 검색 유입 급변·시장 이벤트 같은 외부 요인은 알 수 없다.
  *    문구도 "덕분에 올랐다"가 아니라 "그 기간에 이렇게 달라졌다"로 적는다.
@@ -36,6 +37,9 @@ export type EffectInput = {
   daysSinceRelease: number;
   /** ⚠ 같은 창 안에 들어온 **다른** 릴리스 수 */
   overlappingReleases: number;
+  /** 릴리스 날짜와 그 지표를 재기 시작한 날(YYYY-MM-DD). 앞 창이 그보다 이르면 비교하지 않는다. */
+  releaseDay?: string;
+  metricSince?: string;
   windowDays?: number;
   minTotalSample?: number;
 };
@@ -43,6 +47,7 @@ export type EffectInput = {
 export type EffectVerdict =
   | { kind: "too-early"; message: string }
   | { kind: "too-few"; message: string }
+  | { kind: "no-baseline"; message: string }
   | { kind: "overlapping"; message: string; changePct: number }
   | { kind: "measured"; message: string; changePct: number };
 
@@ -63,6 +68,14 @@ export function judgeEffect(input: EffectInput): EffectVerdict {
   const minSample = input.minTotalSample ?? MIN_TOTAL_SAMPLE;
   const total = input.before + input.after;
   const pct = changePct(input.before, input.after);
+
+  // 기다려도 달라지지 않는 이유라 맨 먼저 거른다 — 재지 않은 날의 0을 「0번 눌렀다」로 읽으면 거짓 증가가 나온다.
+  if (input.metricSince && input.releaseDay && shiftDay(input.releaseDay, -days) < input.metricSince) {
+    return {
+      kind: "no-baseline",
+      message: `이 배포 앞 ${days}일에는 실제 누름을 재지 않아 비교하지 않습니다 (${input.metricSince}부터 집계).`,
+    };
+  }
 
   if (input.daysSinceRelease < days) {
     const left = days - input.daysSinceRelease;

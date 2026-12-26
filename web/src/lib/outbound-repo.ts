@@ -32,12 +32,39 @@ export async function recordClick(
   );
 }
 
+/**
+ * 「실제 누름」 1건 기록(`/api/click`). 화면을 알면 화면별 합계도 같이 올린다.
+ * ⚠ 옛 `count`는 건드리지 않는다. 같은 누름이 `/go/…`에서도 `count`로 세지므로 둘을 더하지 않는다.
+ */
+export async function recordPress(input: {
+  target: string;
+  date: string;
+  path: string | null;
+}): Promise<void> {
+  const { target, date, path } = input;
+  const now = new Date().toISOString();
+  await execute(
+    `INSERT INTO OutboundClick (id, target, date, pressCount, updatedAt) VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT(target, date) DO UPDATE SET pressCount = pressCount + 1, updatedAt = excluded.updatedAt`,
+    [`${target}_${date}`, target, date, now],
+  );
+  if (!path) return;
+  await execute(
+    `INSERT INTO OutboundSource (id, path, target, date, pressCount, updatedAt) VALUES (?, ?, ?, ?, 1, ?)
+     ON CONFLICT(path, target, date) DO UPDATE SET pressCount = pressCount + 1, updatedAt = excluded.updatedAt`,
+    [`${date}_${target}_${path}`, path, target, date, now],
+  );
+}
+
 export type ClickStats = {
+  /** 실제로 누른 수 — 대표 지표 */
   today: number;
   week: number;
   total: number;
-  recent: { date: string; count: number }[];
-  /** ⚠ 봇·프리페치라서 세지 않은 수(최근 7일). 0이 아니면 화면이 그 사실을 밝힌다. */
+  recent: { date: string; press: number; requests: number }[];
+  /** ⚠ 참고: `/go/…` 주소를 연 요청(최근 7일). 자동 방문이 섞여 있다. */
+  requestWeek: number;
+  /** 봇·미리받기로 가려낸 요청(최근 7일) */
   botWeek: number;
 };
 
@@ -46,34 +73,34 @@ export async function loadClickStats(now = new Date()): Promise<ClickStats> {
   // 날짜 문자열(YYYY-MM-DD)은 사전순 비교가 곧 시간순 비교라 별도 파싱이 필요 없다.
   const weekAgo = clickDateKey(new Date(now.getTime() - 6 * 86_400_000));
 
-  const daily = await queryAll<{ date: string; count: number; botCount: number }>(
-    `SELECT date, SUM(count) AS count, SUM(botCount) AS botCount FROM OutboundClick
-      GROUP BY date ORDER BY date DESC LIMIT 30`,
+  const daily = await queryAll<{ date: string; press: number; requests: number; bots: number }>(
+    `SELECT date, SUM(pressCount) AS press, SUM(count) AS requests, SUM(botCount) AS bots
+       FROM OutboundClick GROUP BY date ORDER BY date DESC LIMIT 30`,
   );
   const totalRow = await queryOne<{ total: number | null }>(
-    `SELECT SUM(count) AS total FROM OutboundClick`,
+    `SELECT SUM(pressCount) AS total FROM OutboundClick`,
   );
 
+  const week = daily.filter((d) => d.date >= weekAgo);
   return {
-    today: daily.find((d) => d.date === today)?.count ?? 0,
-    week: daily.filter((d) => d.date >= weekAgo).reduce((sum, d) => sum + d.count, 0),
+    today: daily.find((d) => d.date === today)?.press ?? 0,
+    week: week.reduce((sum, d) => sum + d.press, 0),
     total: totalRow?.total ?? 0,
-    recent: daily.slice(0, 7),
-    botWeek: daily
-      .filter((d) => d.date >= weekAgo)
-      .reduce((sum, d) => sum + (d.botCount ?? 0), 0),
+    recent: daily.slice(0, 7).map(({ date, press, requests }) => ({ date, press, requests })),
+    requestWeek: week.reduce((sum, d) => sum + d.requests, 0),
+    botWeek: week.reduce((sum, d) => sum + d.bots, 0),
   };
 }
 
 /**
- * 날짜별 클릭 수 — **릴리스 전후 비교용**.
+ * 날짜별 실제 누름 — **릴리스 전후 비교용**.
  *
  * ⚠ `loadClickStats`는 최근 7일만 돌려준다. 전후 14일씩을 보려면 더 긴 창이 필요해서
  *    따로 둔다. 판정은 `lib/release-effect.ts`가 하고 여기는 값만 준다.
  */
 export async function loadClickDaily(limit = 60): Promise<{ date: string; count: number }[]> {
   return queryAll<{ date: string; count: number }>(
-    `SELECT date, SUM(count) AS count FROM OutboundClick
+    `SELECT date, SUM(pressCount) AS count FROM OutboundClick
       GROUP BY date ORDER BY date DESC LIMIT ?`,
     [limit],
   );
