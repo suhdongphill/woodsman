@@ -930,7 +930,7 @@ function Explorer({
                         aria-expanded={isOpen}
                         className="text-left"
                       >
-                        <span className="text-gray-100 font-medium">
+                        <span className="text-ink font-medium">
                           {c.name}
                         </span>
                         <span className="block text-[10px] text-muted">
