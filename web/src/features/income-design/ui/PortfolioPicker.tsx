@@ -25,6 +25,8 @@ export function PortfolioPicker({ scored, params }: { scored: ScoredCompany[]; p
   const [skipConcerns, setSkipConcerns] = useState(true);
   const [amountMan, setAmountMan] = useState(10_000);
   const [years, setYears] = useState(3);
+  const [isaYears, setIsaYears] = useState(0);
+  const [isaPaidMan, setIsaPaidMan] = useState(0);
   /** null = 아직 고르지 않았다(첫 안을 보여 준다) */
   const [draft, setDraft] = useState<{ from: Objective; edited: boolean; holdings: PortfolioHolding[]; cashPct: number } | null>(null);
 
@@ -42,7 +44,7 @@ export function PortfolioPicker({ scored, params }: { scored: ScoredCompany[]; p
   const warnings = ruleWarnings(sum, params);
   const investment = Math.max(0, amountMan) * 1e4;
   const annual = investment * (sum.cashYield ?? 0);
-  const taxes = compareAccounts(investment, annual, years);
+  const taxes = compareAccounts(investment, annual, years, { elapsedYears: isaYears, paid: Math.max(0, isaPaidMan) * 1e4 });
   const general = taxes[0];
 
   const edit = (holdings: PortfolioHolding[]) => setDraft({ ...cur, edited: true, holdings });
@@ -164,11 +166,26 @@ export function PortfolioPicker({ scored, params }: { scored: ScoredCompany[]; p
           </label>
           <span className="text-muted">한 해 배당(세전) {man(annual)} · 달마다 약 {man(annual / 12)}</span>
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-gray-300">
+          <span>지금 가진 ISA</span>
+          <label className="flex items-center gap-1.5">
+            가입한 지
+            <select value={isaYears} onChange={(e) => setIsaYears(Number(e.target.value))} className={FIELD}>
+              <option value={0}>1년 미만(없음)</option>
+              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}년</option>)}
+              <option value={4}>4년 이상</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5">
+            지금까지 넣은 돈 <input type="number" min={0} step={100} value={isaPaidMan} onChange={(e) => setIsaPaidMan(Number(e.target.value))} className={cx(FIELD, "w-28")} /> 만원
+          </label>
+          <span className="text-[12px] text-muted">받은 배당은 넣은 돈이 아닙니다</span>
+        </div>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-[13px]">
+          <table className="w-full min-w-[720px] text-[13px]">
             <thead className="text-left text-[12px] text-muted">
               <tr>
-                <th className="py-1.5 pr-3 font-normal">계좌</th><th className="pr-3 text-right font-normal">{years}년 세금</th>
+                <th className="py-1.5 pr-3 font-normal">계좌</th><th className="pr-3 text-right font-normal">첫해에 담는 돈</th><th className="pr-3 text-right font-normal">{years}년 세금</th>
                 <th className="pr-3 text-right font-normal">세금 뺀 배당</th><th className="pr-3 text-right font-normal">일반 계좌보다</th>
                 <th className="font-normal">알아둘 것</th>
               </tr>
@@ -177,6 +194,7 @@ export function PortfolioPicker({ scored, params }: { scored: ScoredCompany[]; p
               {taxes.map((t) => (
                 <tr key={t.rule.kind} className="border-t border-border/60 text-gray-300">
                   <td className="py-1.5 pr-3 text-ink">{t.rule.label}</td>
+                  <td className="pr-3 text-right tabular-nums">{man(t.firstYearDeposit)}</td>
                   <td className="pr-3 text-right tabular-nums">{man(t.tax)}</td>
                   <td className="pr-3 text-right font-medium tabular-nums text-ink">{man(t.net)}</td>
                   <td className="pr-3 text-right tabular-nums">{t === general ? <Badge tone="neutral">기준</Badge> : `+${man(t.net - general.net)}`}</td>
@@ -189,7 +207,13 @@ export function PortfolioPicker({ scored, params }: { scored: ScoredCompany[]; p
           </table>
         </div>
         <p className="mt-3 text-[12px] text-muted">
-          세율·한도는 2026-12-25 법령 원문 기준(지방소득세 포함: 일반 15.4% · ISA 한도 초과분 9.9%). ISA의 비과세 한도는 해마다가 아니라
+          ISA에는 해마다 2,000만원씩 한도가 생기고 못 쓴 한도는 다음 해로 넘어갑니다. 아직 못 담은 돈은 일반 계좌에 두고 배당 세금을
+          15.4% 낸다고 계산했습니다. 일반 계좌의 주식은 ISA로 바로 옮길 수 없어 팔고 다시 사야 하며, 그 비용은 넣지 않았습니다. 이미 ISA에
+          든 돈의 배당도 비과세 한도를 함께 쓰는데, 이것도 넣지 않았습니다. 만기가 된 ISA의 돈은 해지한 달의 다음 달 말까지 연간 한도와
+          상관없이 생산적금융 ISA로 옮길 수 있습니다.
+        </p>
+        <p className="mt-2 text-[12px] text-muted">
+          세율·한도는 2026-12-26 법령 원문 기준(지방소득세 포함: 일반 15.4% · ISA 한도 초과분 9.9%). ISA의 비과세 한도는 해마다가 아니라
           해지할 때 한 번 적용됩니다. 배당이 해마다 같고 다시 투자하지 않는다고 보았고, 매매 손익은 넣지 않았습니다. 생산적금융 ISA는
           2027년부터 법이 적용되며, 증권사가 언제 여는지와 가입 제한은 가입할 때 확인해야 합니다.
         </p>
