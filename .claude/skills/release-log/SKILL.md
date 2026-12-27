@@ -37,6 +37,7 @@ description: 배포가 성공하면 그 배포의 가설을 `/admin/releases`(�
    | `--commit` | 배포된 커밋 앞 7자리(`headSha`) |
    | `--hypothesis` | 가설 번호를 이어 한 문단 + **티스토리 클릭에 영향이 있을지 한 줄**(없어야 하면 없어야 한다고) + `CHANGELOG (번호)` |
 4. **모의 실행 먼저** — `cd web && node scripts/release-log.mjs ... --dry-run`. 출력(제목·종류·가설)을 한 번 읽는다.
+   ⚠ Git Bash에서는 명령 앞에 `MSYS_NO_PATHCONV=1`을 붙인다. 제목·가설이 `/macro…`처럼 `/`로 시작하면 `C:/Users/…/Git/macro…`로 바뀌어 들어간다(2026-12-27 · 다섯 줄에서 발견).
 5. **넣기** — 같은 명령에서 `--dry-run`만 뺀다. 스크립트가 같은 id·같은 커밋이 있으면 넣지 않고 멈춘다(종료 2).
    ⚠ 운영 D1에 쓰는 일이다. 스크립트는 `--command`로 한 줄만 넣는다(`--file` 금지 — CLAUDE.md §4).
 6. **대조** — 기록 뒤 최근 `SiteRelease`와 최근 배포 run을 맞춰 본다. 빠진 배포가 보이면 **목록으로 알린다**
