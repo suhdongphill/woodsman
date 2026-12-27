@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHumanPress, isPressTarget, pressTargetFromHref } from "./press";
+import { isHumanPress, isPressTarget, pressTargetFromHref, summarizePresses } from "./press";
 
 const ORIGIN = "https://portfolio-solutions.net";
 
@@ -39,5 +39,18 @@ describe("사람이 누른 것인가", () => {
   it("⚠ 스크립트가 만든 이벤트와 자동화 브라우저는 세지 않는다", () => {
     expect(isHumanPress({ isTrusted: false, button: 0 }, false)).toBe(false);
     expect(isHumanPress({ isTrusted: true, button: 0 }, true)).toBe(false);
+  });
+});
+
+describe("대시보드 합계 — 2026-12-27부터 새로 센다", () => {
+  it("⚠ 그 전 날짜는 줄에도 합계에도 들어가지 않는다", () => {
+    const s = summarizePresses([{ date: "2026-12-26", press: 9 }, { date: "2026-12-27", press: 2 }], "2026-12-28");
+    expect(s).toEqual({ today: 0, week: 2, total: 2, recent: [{ date: "2026-12-28", press: 0 }, { date: "2026-12-27", press: 2 }] });
+  });
+
+  it("최근 7일만 줄로 보이고 누적은 전부 센다", () => {
+    const s = summarizePresses([{ date: "2026-12-27", press: 5 }, { date: "2027-01-10", press: 1 }], "2027-01-10");
+    expect(s.recent).toHaveLength(7);
+    expect(s).toMatchObject({ today: 1, week: 1, total: 6 });
   });
 });

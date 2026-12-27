@@ -5,7 +5,7 @@ import { PRESS_SINCE } from "@/lib/press";
 
 /**
  * 티스토리로 넘어간 클릭 — 이 사이트의 **1순위 성과 지표**.
- * 2026-12-26부터 「브라우저에서 실제로 누른 수」다(`lib/press.ts`). 옛 숫자는 참고로만 보인다.
+ * 2026-12-26부터 「브라우저에서 실제로 누른 수」다(`lib/press.ts`). 옛 숫자는 12/27부터 보이지 않는다(DB에는 남아 있다).
  *
  * 페이지뷰나 체류시간이 아니라 "몇 명이 블로그로 갔나"를 본다.
  * 사이트의 목적이 트래픽 유도이므로, 이 숫자가 늘지 않으면 다른 지표가 좋아도 의미가 없다.
@@ -41,8 +41,7 @@ export async function OutboundStats() {
             <li key={row.date} className="flex items-center justify-between text-[12px]">
               <span className="text-muted tabular-nums">{row.date}</span>
               <span className="tabular-nums text-gray-300">
-                {row.date < PRESS_SINCE && row.press === 0 ? "집계 전" : `${row.press.toLocaleString("ko-KR")}회`}
-                <span className="ml-2 text-gray-500">주소 열림 {row.requests.toLocaleString("ko-KR")}</span>
+                {row.press.toLocaleString("ko-KR")}회
               </span>
             </li>
           ))}
@@ -56,14 +55,9 @@ export async function OutboundStats() {
 
       <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
         방문자가 링크를 <strong className="text-gray-400">실제로 누른 수</strong>입니다. {PRESS_SINCE}부터
-        하루가 온전히 집계됩니다. RSS 리더에서 누른 것은 들어가지 않습니다.
+        새로 셉니다. 그 전 숫자는 자동 방문이 섞여 있어 뺐습니다. RSS 리더에서 누른 것은 들어가지 않습니다.
       </p>
 
-      <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-        ⚠ 「주소 열림」은 예전에 클릭으로 보여 드리던 수입니다. 링크를 훑는 자동 방문이 섞여 있어
-        성과로 읽지 않습니다. 최근 7일 {stats.requestWeek.toLocaleString("ko-KR")}건이고, 봇·미리받기로
-        따로 걸러 낸 것이 {stats.botWeek.toLocaleString("ko-KR")}건 더 있습니다.
-      </p>
     </Card>
   );
 }

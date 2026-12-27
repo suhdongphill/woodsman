@@ -61,34 +61,6 @@ export async function recordEngagement(input: {
     .run();
 }
 
-/**
- * 아웃바운드 클릭의 **출처 화면**을 기록한다.
- * ⚠ 기존 `OutboundClick`(대상·날짜) 집계는 그대로 둔다 — 1순위 지표의 숫자가 바뀌면 안 된다.
- */
-export async function recordOutboundSource(input: {
-  path: string;
-  target: string;
-  date: string;
-}): Promise<void> {
-  const db = await getD1();
-  await db
-    .prepare(
-      `INSERT INTO OutboundSource (id, path, target, date, count, updatedAt)
-         VALUES (?, ?, ?, ?, 1, ?)
-       ON CONFLICT(path, target, date) DO UPDATE SET
-         count = count + 1,
-         updatedAt = excluded.updatedAt`,
-    )
-    .bind(
-      `${input.date}_${input.target}_${input.path}`,
-      input.path,
-      input.target,
-      input.date,
-      new Date().toISOString(),
-    )
-    .run();
-}
-
 export type PathStatsRow = EngagementRow & { views: number; outboundClicks: number };
 
 /**

@@ -1,10 +1,10 @@
 /**
  * 「실제 누름」 판정 — 순수 모듈(2026-12-26).
  *
- * ## 왜 따로 세나
- * `/go/…`는 주소를 **열기만 해도** 한 번으로 센다. 일반 브라우저인 척하는 자동 방문을 UA로는 못 거른다.
+ * ## 왜 누름을 세나
+ * 전에는 `/go/…` 주소를 **열기만 해도** 한 번으로 셌다. 일반 브라우저인 척하는 자동 방문을 UA로는 못 거른다.
  * 12/26 12:52에 글 14개와 대표 글이 7초 안에 모두 찍혔고, 12/12~25에 홈에서 나간 클릭 203회 · 홈 조회 23회였다.
- * 그래서 브라우저에서 사람이 링크를 누른 순간만 따로 알린다(`PressBeacon` → `/api/click`).
+ * 그래서 브라우저에서 사람이 링크를 누른 순간만 센다(`PressBeacon` → `/api/click`).
  *
  * ⚠ 완벽하지 않다. 브라우저를 진짜처럼 조종하는 프로그램은 여기도 통과한다.
  * ⚠ RSS 리더에서 누른 것은 우리 화면이 아니라서 세지 못한다.
@@ -42,4 +42,24 @@ export function isPressTarget(value: unknown): value is string {
  */
 export function isHumanPress(event: { isTrusted: boolean; button: number }, webdriver: boolean): boolean {
   return event.isTrusted && !webdriver && (event.button === 0 || event.button === 1);
+}
+
+/**
+ * 대시보드 카드의 합계. `PRESS_SINCE`부터만 센다.
+ * ⚠ 아무도 누르지 않은 날은 DB에 행이 없을 수 있다. 빠뜨리지 않고 0으로 적는다 — 그날은 **센 날**이다.
+ */
+export function summarizePresses(daily: { date: string; press: number }[], today: string) {
+  const by = new Map(daily.map((d) => [d.date, d.press]));
+  const recent: { date: string; press: number }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(Date.parse(`${today}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10);
+    if (date < PRESS_SINCE) break;
+    recent.push({ date, press: by.get(date) ?? 0 });
+  }
+  return {
+    today: recent[0]?.press ?? 0,
+    week: recent.reduce((s, d) => s + d.press, 0),
+    total: daily.reduce((s, d) => (d.date >= PRESS_SINCE ? s + d.press : s), 0),
+    recent,
+  };
 }
