@@ -156,6 +156,29 @@ export function IndicatorCard({ view }: { view: IndicatorView }) {
         </p>
       )}
 
+      {/* 1년 백분위(2026-12-27) — 숫자만 두면 뜻을 모른다. 같은 줄에서 말로 푼다. */}
+      {view.rank52w && (
+        <p className="mt-1.5 text-[12px] tabular-nums text-gray-400">
+          {view.rank52w.atHigh ? (
+            <>
+              최근 1년 관측 {view.rank52w.n}일 가운데 <strong className="text-gray-300">가장 높습니다</strong>
+            </>
+          ) : view.rank52w.atLow ? (
+            <>
+              최근 1년 관측 {view.rank52w.n}일 가운데 <strong className="text-gray-300">가장 낮습니다</strong>
+            </>
+          ) : (
+            <>
+              1년 백분위 <strong className="text-gray-300">{Math.round(view.rank52w.below)}</strong>
+              <span className="text-gray-500">
+                {" "}
+                (최근 1년 관측 {view.rank52w.n}일 가운데 {Math.round(view.rank52w.below)}%가 지금보다 낮았습니다)
+              </span>
+            </>
+          )}
+        </p>
+      )}
+
       <BalanceTrend view={view} />
 
       {indicator.stateDependency && <StateDependencyNote text={indicator.stateDependency} />}

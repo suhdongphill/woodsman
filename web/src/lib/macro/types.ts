@@ -193,6 +193,11 @@ export type MacroIndicator = {
    */
   fromLow52w?: boolean;
   /**
+   * ⭐ 카드에 「1년 백분위」 한 줄을 더 보인다(2026-12-27 · `series.ts` `rankIn52w`).
+   * ⚠ 일간 지표만 — 월간이면 1년이 열두 점뿐이라 백분위라 부를 수 없다(`validateSectors`가 막는다).
+   */
+  rank52w?: boolean;
+  /**
    * ⭐ 카드에 「7일·30일·1년 변화 / 고점 대비」 두 줄을 더 보인다(2026-12-26 · `series.ts` `balanceTrend`).
    * ⚠ 매일 값이 있는 **잔액**(levelB · 일간)에만 — 비율(%)에 걸면 「%의 %」가 된다(`validateSectors`가 막는다).
    */

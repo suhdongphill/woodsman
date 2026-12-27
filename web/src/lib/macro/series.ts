@@ -211,18 +211,39 @@ export function changeFromLow52w(
   points: SeriesPoint[],
   slackDays = 7,
 ): { low: number; lowDate: string; change: number; asOf: string } | undefined {
+  const w = window52w(points, slackDays);
+  if (!w) return undefined;
+  const last = w[w.length - 1];
+  const low = w.reduce((a, b) => (b.value < a.value ? b : a));
+  return { low: low.value, lowDate: low.date, change: last.value - low.value, asOf: last.date };
+}
+
+/** 마지막 관측일 포함 직전 364일의 점. ⚠ 이력이 52주를 못 채우면 undefined. */
+function window52w(points: SeriesPoint[], slackDays: number): SeriesPoint[] | undefined {
   const last = latestPoint(points);
   if (!last) return undefined;
   const day = (d: string) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
   const start = day(last.date) - 364;
-  if (points.length === 0 || day(points[0].date) > start + slackDays) return undefined;
-  let low: SeriesPoint | undefined;
-  for (const p of points) {
-    if (day(p.date) < start || p.date > last.date) continue;
-    if (!low || p.value < low.value) low = p;
-  }
-  if (!low) return undefined;
-  return { low: low.value, lowDate: low.date, change: last.value - low.value, asOf: last.date };
+  if (day(points[0].date) > start + slackDays) return undefined;
+  return points.filter((p) => day(p.date) >= start);
+}
+
+/**
+ * ⭐ 최근 1년 안에서 지금 값의 자리(2026-12-27 · 신용 스트레스 요청 ③).
+ *   `below` = 창 안에서 지금보다 **낮았던** 관측의 비율(%). 같은 값은 세지 않는다 — 화면 문장을 글자 그대로 참으로 두려고.
+ * ⚠ 1년 내내 한 값이면 자리가 없다 → undefined.
+ */
+export function rankIn52w(
+  points: SeriesPoint[],
+  slackDays = 7,
+): { below: number; n: number; atHigh: boolean; atLow: boolean } | undefined {
+  const w = window52w(points, slackDays);
+  if (!w) return undefined;
+  const now = w[w.length - 1].value;
+  const less = w.filter((p) => p.value < now).length;
+  const more = w.filter((p) => p.value > now).length;
+  if (less + more === 0) return undefined;
+  return { below: (less / w.length) * 100, n: w.length, atHigh: more === 0, atLow: less === 0 };
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   annualizedChange,
   balanceTrend,
   changeFromLow52w,
+  rankIn52w,
 } from "@/lib/macro/series";
 import { judgeSignal, summarizeRecession, type RecessionSummary, type SignalStatus } from "@/lib/macro/signal";
 import { estimateFedHike, lastMeetingDecision, type FedHikeResult } from "@/lib/macro/fedhike";
@@ -78,9 +79,11 @@ export type IndicatorView = {
   gapNote: string | null;
   /** ⭐ 3·6개월 연율(카탈로그 `annualized` 지표만 · 원자료 마지막 달 기준). 못 내면 그 칸이 없다 */
   annualized?: { m3?: number; m6?: number; asOf: string };
-  /** ⭐ 52주 저점 대비(카탈로그 `fromLow52w` 지표만 · 표시 단위). 이력이 52주 미만이면 없다 */
   /** ⭐ 7일·30일·1년 변화와 고점 대비(카탈로그 `balanceTrend` 지표만 · %) */
   balanceTrend?: ReturnType<typeof balanceTrend>;
+  /** ⭐ 1년 백분위(카탈로그 `rank52w` 지표만). 이력이 52주 미만이면 없다 */
+  rank52w?: ReturnType<typeof rankIn52w>;
+  /** ⭐ 52주 저점 대비(카탈로그 `fromLow52w` 지표만 · 표시 단위). 이력이 52주 미만이면 없다 */
   fromLow52w?: { low: number; lowDate: string; change: number; asOf: string };
 };
 
@@ -156,6 +159,7 @@ function buildView(
     gapNote: yoyGapNote(raw ?? [], indicator.transform),
     annualized: indicator.annualized ? annualizedView(raw ?? []) : undefined,
     fromLow52w: indicator.fromLow52w ? changeFromLow52w(points) : undefined,
+    rank52w: indicator.rank52w ? rankIn52w(points) : undefined,
     balanceTrend: indicator.balanceTrend ? balanceTrend(points) : undefined,
   };
 }
