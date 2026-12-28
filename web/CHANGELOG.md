@@ -10,6 +10,30 @@
 
 ---
 
+## 2026-12-28 — 상설 레포 이용액 카드: 경보 없이 최근 1년 큰 날 셋 (신용 스트레스 요청 ④)
+
+### 왜 · 근거
+- 운영자 요청서 `docs/요청_신용스트레스_크립토유동성.md` ④. 12/27 사전 점검에서 「0 초과면 경보」는 틀린 기준으로 나왔다.
+- ⚠ **12/27 사전 점검표도 틀린 계열로 쟀다.** `RPONTSYD`는 국채 담보분만이다. 전체는 `RPONTTLD`다. 2025-12-31이 31.5 대 74.6십억 달러이고, 뉴욕 연준은 그날을 750억 달러라고 적었다([Teller Window 2026-01-16](https://tellerwindow.newyorkfed.org/2026/01/16/how-monetary-policy-tools-helped-limit-money-market-pressures-at-year-end)). 표를 다시 재 요청서에 넣었다.
+- 경보 금액의 근거를 찾았으나 없다: 위 글 · [Liberty Street 2022-01](https://libertystreeteconomics.newyorkfed.org/2022/01/the-feds-latest-tool-a-standing-repo-facility/) · [FEDS Notes 2026-08-26](https://www.federalreserve.gov/econres/notes/feds-notes/repo-markets-and-the-feds-balance-sheet-implications-for-monetary-policy-implementation-20260826.html)(뒤쪽 일부는 요약으로만 읽었다).
+
+### 무엇을 (모듈별)
+- `sectors/liquidity.ts` `srf_usage`: FRED `RPONTTLD` · 원값 십억 달러를 묶음 규칙대로 조 달러로 표시 · 「SOFR − IORB」 바로 뒤(10.5). 경보·점수·판정에 넣지 않는다.
+- `lib/macro/series.ts` `topDays52w`(순수 · 테스트 5개): 최근 364일에서 가장 컸던 날 셋. 0인 날은 넣지 않고, 이력이 1년 미만이면 없다. `validateSectors`가 일간이 아닌 지표를 거부한다.
+- `IndicatorCard`: 그 셋을 날짜와 함께 한 줄로.
+- 버린 선택지: 「10억 달러 이상 경보」 — 분포를 보고 고른 금이라 근거가 아니다.
+
+### 확인 (배포 전)
+- FRED 원자료를 로컬 DB에 넣고 `/macro/liquidity`를 띄움: 0.000조 달러(12/24) · 최근 1년 가장 컸던 날 0.075조(2025-12-31) · 0.042조(2026-11-30) · 0.034조(2026-12-01). 카드 폭 358px에서 가로 넘침 0. 휴대폰 실물은 못 봤다.
+- typecheck · lint(오류 0) · test(2222) · 배포용 build 종료코드 0.
+- 발견(안 고침): 차트 세로축의 「0.075조 달러」 앞부분이 잘린다. 단위를 바꿔도 같아 차트 공통 문제로 보인다. 따로 고친다.
+- `lib/scores/inputs.ts`·GCRM `pillars.ts`의 제외 사유에 `RPONTSYD`가 적혀 있다. 점수 설정이라 이번에 건드리지 않았다.
+
+### 배포 전 가설
+- `/macro/liquidity`의 「SOFR − IORB」 아래에 카드가 새로 보인다. **다음 예약 수집 전에는 「아직 수집되지 않음」이고**, 수집 뒤 위 큰 날 셋이 나온다(2026-12-31이 지나면 2025-12-31은 1년 창에서 빠진다). 점수·홈·다른 카드는 그대로다. 티스토리 클릭에는 영향이 없다.
+
+---
+
 ## 2026-12-27 (2) — 티스토리 클릭은 「실제 누름」 하나만 센다 · 12/27부터 새로
 
 ### 왜 · 근거
@@ -35,6 +59,7 @@
 - 공개 화면 10곳과 사이트맵 200 · `/go/tistory`·`/go/blog-42` 302 · 없는 대상 404.
 - `/go/…`를 열어도 운영 D1의 `OutboundClick`이 바뀌지 않는다(마지막 갱신 13:58 그대로).
 - ⏳ 아직 못 본 것: 실제 사람의 누름이 1로 남는지(운영자 휴대폰) · 로그인한 관리자 화면.
+- 12/28 확인: 로컬에서 Chrome으로 블로그 링크를 한 번 눌러 `pressCount` 1 · 출처 `/macro/liquidity` 1 · 옛 `count` 0. 운영의 12/27 하루는 누름 0 · 조회 3이다. 운영에서 1로 남는지는 아직 못 봤다.
 - 기록: /admin/releases rel_20261227_press_only
 
 ---
@@ -280,7 +305,8 @@
 
 ### 배포 뒤 확인 (12/26 15:29 · ff9e285)
 - 공개 화면 10곳 200 · `/go/tistory`·`/go/blog-42` 302 · 운영 D1에 `pressCount` 생김(옛 `count` 그대로) · `/privacy` 새 문구 보임 · 없는 대상과 봇은 `/api/click`이 거부.
-- 아직 못 본 것: 실제 사람의 누름이 1로 남는지(운영자 휴대폰 확인 대기) · 12/27 하루치. 기록: /admin/releases rel_20261226_real_press
+- 12/27 하루치(12/28 확인): 누름 0 · 조회 3 — 「조회 수를 크게 넘지 않는다」와 맞는다. 다만 0이라 집계가 된다는 증거는 아니다.
+- 아직 못 본 것: 실제 사람의 누름이 1로 남는지(운영자 휴대폰 확인 대기). 기록: /admin/releases rel_20261226_real_press
 
 ---
 

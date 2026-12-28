@@ -155,6 +155,9 @@ export function validateSectors(sectors: MacroSector[] = MACRO_SECTORS): string[
       if (i.rank52w && i.freq !== "d") {
         problems.push(`${i.key}: 1년 백분위(rank52w)는 일간 지표에만 붙인다`);
       }
+      if (i.topDays52w && i.freq !== "d") {
+        problems.push(`${i.key}: 최근 1년 큰 날(topDays52w)은 일간 지표에만 붙인다`);
+      }
       if (i.balanceTrend && (i.transform !== "levelB" || i.freq !== "d")) {
         problems.push(`${i.key}: 잔액 변화(balanceTrend)는 일간 잔액(transform levelB)에만 붙인다`);
       }

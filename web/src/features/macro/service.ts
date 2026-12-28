@@ -27,6 +27,7 @@ import {
   balanceTrend,
   changeFromLow52w,
   rankIn52w,
+  topDays52w,
 } from "@/lib/macro/series";
 import { judgeSignal, summarizeRecession, type RecessionSummary, type SignalStatus } from "@/lib/macro/signal";
 import { estimateFedHike, lastMeetingDecision, type FedHikeResult } from "@/lib/macro/fedhike";
@@ -83,6 +84,8 @@ export type IndicatorView = {
   balanceTrend?: ReturnType<typeof balanceTrend>;
   /** ⭐ 1년 백분위(카탈로그 `rank52w` 지표만). 이력이 52주 미만이면 없다 */
   rank52w?: ReturnType<typeof rankIn52w>;
+  /** ⭐ 최근 1년 가장 컸던 날 셋(카탈로그 `topDays52w` 지표만). 이력이 52주 미만이면 없다 */
+  topDays52w?: SeriesPoint[];
   /** ⭐ 52주 저점 대비(카탈로그 `fromLow52w` 지표만 · 표시 단위). 이력이 52주 미만이면 없다 */
   fromLow52w?: { low: number; lowDate: string; change: number; asOf: string };
 };
@@ -160,6 +163,7 @@ function buildView(
     annualized: indicator.annualized ? annualizedView(raw ?? []) : undefined,
     fromLow52w: indicator.fromLow52w ? changeFromLow52w(points) : undefined,
     rank52w: indicator.rank52w ? rankIn52w(points) : undefined,
+    topDays52w: indicator.topDays52w ? topDays52w(points) : undefined,
     balanceTrend: indicator.balanceTrend ? balanceTrend(points) : undefined,
   };
 }

@@ -179,6 +179,20 @@ export function IndicatorCard({ view }: { view: IndicatorView }) {
         </p>
       )}
 
+      {/* 최근 1년 큰 날(2026-12-28) — 경보 금액의 근거가 없어 판정하지 않고 날짜와 값만 보인다. */}
+      {view.topDays52w && (
+        <p className="mt-1.5 text-[12px] tabular-nums text-gray-400">
+          최근 1년 가장 컸던 날{" "}
+          {view.topDays52w.map((d, i) => (
+            <span key={d.date}>
+              {i > 0 && " · "}
+              <strong className="text-gray-300">{format(d.value)}</strong>
+              <span className="text-gray-500"> ({d.date})</span>
+            </span>
+          ))}
+        </p>
+      )}
+
       <BalanceTrend view={view} />
 
       {indicator.stateDependency && <StateDependencyNote text={indicator.stateDependency} />}

@@ -247,6 +247,18 @@ export function rankIn52w(
 }
 
 /**
+ * ⭐ 최근 1년 가장 컸던 날(2026-12-28 · 신용 스트레스 요청 ④). 큰 순서 · 같은 값이면 먼저 온 날.
+ * ⚠ 0은 「이용한 날」이 아니라서 넣지 않는다. 모두 0이거나 이력이 1년 미만이면 undefined.
+ */
+export function topDays52w(points: SeriesPoint[], count = 3, slackDays = 7): SeriesPoint[] | undefined {
+  const top = window52w(points, slackDays)
+    ?.filter((p) => p.value > 0)
+    .sort((a, b) => b.value - a.value || a.date.localeCompare(b.date))
+    .slice(0, count);
+  return top?.length ? top : undefined;
+}
+
+/**
  * ⭐ 잔액의 변화율과 고점 대비(2026-12-26 · 신용 스트레스 요청 ②). 변화율은 %.
  * ⚠ **정확히 n일 전** 관측만 쓴다. 그날이 비면 그 칸이 없다 — 이웃 날로 대신하지 않는다.
  * ⚠ 고점은 이 계열이 가진 이력 전체의 최고다. 같은 값이면 먼저 온 날.

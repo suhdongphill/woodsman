@@ -198,6 +198,12 @@ export type MacroIndicator = {
    */
   rank52w?: boolean;
   /**
+   * ⭐ 카드에 「최근 1년 가장 컸던 날」 셋을 더 보인다(2026-12-28 · `series.ts` `topDays52w`).
+   *   평소엔 0 근처이고 며칠만 크게 튀는 이용액용 — 경보 금액을 지어내지 않고 큰 날을 그대로 보여 준다.
+   * ⚠ 일간 지표만(`validateSectors`가 막는다).
+   */
+  topDays52w?: boolean;
+  /**
    * ⭐ 카드에 「7일·30일·1년 변화 / 고점 대비」 두 줄을 더 보인다(2026-12-26 · `series.ts` `balanceTrend`).
    * ⚠ 매일 값이 있는 **잔액**(levelB · 일간)에만 — 비율(%)에 걸면 「%의 %」가 된다(`validateSectors`가 막는다).
    */
