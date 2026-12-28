@@ -13,6 +13,8 @@ import { weaknesses } from "./weakness";
 export type SortKey =
   | "final"
   | "autoFinal"
+  | "bothHigh"
+  | "rankGap"
   | "autoYield"
   | "autoPbr"
   | "autoGrowth"
@@ -29,6 +31,8 @@ export type SortKey =
 export const SORT_LABELS: Record<SortKey, string> = {
   final: "최종점수(엑셀)",
   autoFinal: "자동 점수",
+  bothHigh: "두 점수 모두 높은 순위",
+  rankGap: "두 점수의 순위 차",
   autoYield: "배당수익률 최근 결산(자동)",
   autoPbr: "PBR(자동)",
   autoGrowth: "차년 EPS 성장(자동)",
@@ -80,6 +84,11 @@ export function sortValue(s: ScoredCompany, key: SortKey): number | null {
     case "autoFinal":
       // 순위 밖(배당 미확인)은 점수가 있어도 맨 뒤로 보낸다
       return s.auto && s.auto.rank !== null ? s.auto.final : null;
+    case "bothHigh":
+      // 두 순위 중 **나쁜 쪽**으로 줄 세운다 — 한쪽만 좋은 종목이 앞에 오지 않는다. 내림차순에서 앞이 좋은 쪽이 되게 부호를 뒤집는다.
+      return s.auto?.rank != null ? -Math.max(s.rank, s.auto.rank) : null;
+    case "rankGap":
+      return s.gap ? Math.abs(s.gap.rank) : null;
     case "penalty":
       return s.penalty;
     case "autoYield":

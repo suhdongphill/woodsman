@@ -41,6 +41,7 @@ import {
   autoScoreAll,
   type AutoScore,
 } from "@/lib/income-design/auto-score";
+import { GAP_LABELS, mainReasons, scoreGaps, type ScoreGap } from "@/lib/income-design/score-gap";
 import { orphanPicks, type IncomePick } from "@/lib/income-design/picks";
 import {
   lowItems,
@@ -246,6 +247,51 @@ function AutoBreakdown({ a }: { a: AutoScore }) {
   );
 }
 
+/** 순위 차 — 화살표와 말을 함께(색만으로 말하지 않는다). */
+function gapRankText(rank: number) {
+  if (rank === 0) return "순위 같음";
+  return rank > 0 ? `▲ 자동이 ${rank}계단 높음` : `▼ 자동이 ${-rank}계단 낮음`;
+}
+const signed1 = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
+
+/** 표의 비고 — 순위 차와 같은 쪽으로 가장 크게 민 까닭 둘. 숫자 전체는 펼친 줄에 있다. */
+function GapNote({ g }: { g: ScoreGap }) {
+  const why = mainReasons(g);
+  return (
+    <>
+      <span className="whitespace-nowrap text-gray-200">{gapRankText(g.rank)}</span>
+      {why.map((r) => (
+        <span key={r.key} className="block text-[11px] leading-snug text-gray-400">
+          {GAP_LABELS[r.key]}: {r.text}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function GapBreakdown({ g }: { g: ScoreGap }) {
+  return (
+    <div className="rounded-xl border border-border p-3">
+      <p className="mb-1.5 text-muted">
+        자동과 엑셀이 다른 까닭 · {gapRankText(g.rank)} · 후보군 평균 차를 빼면 자동이 {signed1(g.total)}점
+      </p>
+      <ul className="space-y-0.5">
+        {g.reasons.map((r) => (
+          <li key={r.key} className="flex gap-3">
+            <span className="w-10 shrink-0 text-right tabular-nums text-gray-200">{signed1(r.points)}</span>
+            <span className="text-gray-400">
+              {GAP_LABELS[r.key]} <span className="text-gray-500">· {r.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-gray-500">
+        +는 자동이, −는 엑셀이 더 후하게 본 몫입니다. 모두 더하면 위의 점수가 됩니다. 어느 쪽이 맞는지는 말하지 않습니다.
+      </p>
+    </div>
+  );
+}
+
 /** 금융지주 건전성 — 자본비율은 요구 수준과 함께(점수가 아니라 조건). 은행과 비은행은 자가 달라 이름을 다르게 적는다. */
 function BankLines({ c }: { c: Company }) {
   const lines = capitalLines(c);
@@ -404,6 +450,7 @@ function Detail({ s }: { s: ScoredCompany }) {
           </div>
         </div>
       )}
+      {s.gap && <GapBreakdown g={s.gap} />}
       {s.auto && <AutoBreakdown a={s.auto} />}
       <div className="grid gap-4 md:grid-cols-3">
         <div>
@@ -542,15 +589,17 @@ function Detail({ s }: { s: ScoredCompany }) {
   );
 }
 
-function scoreModel(model: IncomeModel, picks: IncomePick[] | null): ScoredCompany[] {
+function scoreModel(model: IncomeModel, picks: IncomePick[] | null) {
   const opt = { weights: model.weights, params: model.params };
   const auto = autoScoreAll(model.companies, opt);
   const codes = new Set(picks?.map((p) => p.stockCode));
-  return scoreAll(model.companies, opt).map((s) => ({
+  const both: ScoredCompany[] = scoreAll(model.companies, opt).map((s) => ({
     ...s,
     auto: auto.get(s.company.name),
     picked: s.company.stockCode !== null && codes.has(s.company.stockCode),
   }));
+  const { gaps, meanGap } = scoreGaps(both, model.weights);
+  return { scored: both.map((s) => ({ ...s, gap: gaps.get(s.company.name) })), meanGap };
 }
 
 const TABS = [
@@ -562,9 +611,12 @@ function Explorer({
   model,
   picks,
   scored,
+  meanGap,
 }: {
   model: IncomeModel;
   scored: ScoredCompany[];
+  /** 자동 − 엑셀 최종점수의 후보군 평균 */
+  meanGap: number | null;
   picks: IncomePick[] | null;
 }) {
   const pickedRows = scored.filter((s) => s.picked);
@@ -623,6 +675,14 @@ function Explorer({
           손점수입니다. 판정은 손점수에만 있습니다. 자동 점수가 높다고 싸거나
           안전하다는 뜻은 아닙니다 — 반영률과 약점을 함께 보세요.
         </p>
+        {meanGap !== null && (
+          <p className="mt-2 text-[12px] text-gray-400">
+            자동 점수는 후보 전체로 봐도 엑셀보다 평균 {Math.abs(meanGap).toFixed(1)}점{" "}
+            {meanGap < 0 ? "낮습니다" : "높습니다"}. 점수를 매기는 자가 다르기 때문이니 점수보다 <strong className="text-gray-300">순위</strong>를
+            견주세요. 「비고」가 종목마다 다른 까닭을 적습니다. 두 순위가 비슷하다는 것은 평가가 일치한다는 뜻일 뿐, 안전하거나
+            성장한다는 검증은 아직 없습니다.
+          </p>
+        )}
         {lowShare >= 0.5 && (
           <p className="mt-3 text-[12px] text-yellow-300/90">
             ⚠ 신뢰도 「낮음」이 {relCounts["낮음"]}개(
@@ -838,7 +898,7 @@ function Explorer({
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
-          <table className="w-full min-w-[1310px] text-[12px]">
+          <table className="w-full min-w-[1590px] text-[12px]">
             <thead className="bg-ink/5 text-muted">
               <tr className="text-left">
                 <th className="pl-3 py-2 font-medium">관심</th>
@@ -856,6 +916,7 @@ function Explorer({
                   판정
                   <Src k="x" />
                 </th>
+                <th className="px-3 py-2 font-medium">비고 · 두 점수가 다른 까닭</th>
                 <th className="px-3 py-2 font-medium text-right">
                   배당 최근 결산
                   <Src k="a" />
@@ -968,6 +1029,15 @@ function Explorer({
                     <td className="px-3 py-2">
                       <Badge tone={VERDICT_TONE[s.verdict]}>{s.verdict}</Badge>
                     </td>
+                    <td className="min-w-[280px] max-w-[320px] px-3 py-2">
+                      {s.gap ? (
+                        <GapNote g={s.gap} />
+                      ) : (
+                        <span className="text-[11px] text-gray-500">
+                          견줄 수 없음: {s.auto?.unranked ?? "자동 자료 없음"}
+                        </span>
+                      )}
+                    </td>
                     <td
                       className={cx(
                         "px-3 py-2 text-right tabular-nums",
@@ -1052,7 +1122,7 @@ function Explorer({
                   </tr>,
                   isOpen && (
                     <tr key={`${c.name}-detail`} className="bg-cardHover/60">
-                      <td colSpan={17} className="px-4 py-4">
+                      <td colSpan={18} className="px-4 py-4">
                         <Detail s={s} />
                       </td>
                     </tr>
@@ -1081,7 +1151,7 @@ export function IncomeDesignExplorer({
   /** null = 읽지 못함(빈 배열 = 관심 없음) */
   picks: IncomePick[] | null;
 }) {
-  const scored = useMemo(() => scoreModel(model, picks), [model, picks]);
+  const { scored, meanGap } = useMemo(() => scoreModel(model, picks), [model, picks]);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("table");
   return (
     <div className="space-y-5">
@@ -1105,7 +1175,7 @@ export function IncomeDesignExplorer({
       </div>
       {/* 숨기기만 한다 — 오갈 때 거르기·고친 비중이 지워지지 않게 */}
       <div hidden={tab !== "table"}>
-        <Explorer model={model} picks={picks} scored={scored} />
+        <Explorer model={model} picks={picks} scored={scored} meanGap={meanGap} />
       </div>
       <div hidden={tab !== "pick"}>
         <PortfolioPicker scored={scored} params={model.params} />

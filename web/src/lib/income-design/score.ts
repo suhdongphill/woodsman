@@ -13,6 +13,7 @@
  *   - 수급 점수가 비어 있으면 엑셀 INDEX는 0을 돌려준다. 여기서는 엑셀 README의 규칙대로 중립 60을 쓰고 `flowScoreImputed`를 켠다.
  */
 import type { AutoScore } from "./auto-score";
+import type { ScoreGap } from "./score-gap";
 import type { Company, ModelParams, Reliability, ScoreKey, Verdict, Weights } from "./types";
 import { SCORE_KEYS } from "./types";
 
@@ -140,6 +141,8 @@ export interface ScoredCompany {
   reliability: Reliability;
   /** 자동 채점(auto-score.ts) — 붙이는 것은 부르는 쪽이 한다 */
   auto?: AutoScore;
+  /** 자동 점수와 다른 까닭(score-gap.ts) — 자동 순위가 있는 종목만. 붙이는 것은 부르는 쪽이 한다 */
+  gap?: ScoreGap;
   /** 관리자 관심 표시 — 붙이는 것은 부르는 쪽이 한다 */
   picked?: boolean;
 }
