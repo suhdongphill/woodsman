@@ -186,14 +186,14 @@ export default async function PortfolioPage() {
         <CapitalFlowSection perf={perf} />
 
         {/* 요약 */}
-        <section className="grid lg:grid-cols-[auto_1fr] gap-8 items-center">
-          <Card className="flex items-center gap-7">
+        <section className="grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-8 items-center">
+          <Card className="flex flex-col items-center gap-6 sm:flex-row sm:gap-7">
             <Donut
               segments={segments}
               centerLabel={String(published.length)}
               centerSub="종목"
             />
-            <div className="space-y-3.5 min-w-[140px]">
+            <div className="w-full space-y-3.5 sm:w-auto sm:min-w-[140px]">
               {segments.map((s) => (
                 <div key={s.label} className="flex items-center gap-2.5">
                   <span
