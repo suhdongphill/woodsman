@@ -31,6 +31,10 @@ model User {
   passwordHash String?
   /// ADMIN | USER
   role         String  @default("USER")
+  /// 로그인 코드를 받을 메일. null이면 2단계 인증이 꺼진 것이다.
+  twoFactorEmail String?
+  /// 비밀번호 변경·2단계 인증 켜기 때 1 오른다. 토큰의 값과 다르면 그 로그인은 무효다.
+  sessionEpoch   Int     @default(0)
 
   accounts  Account[]
   sessions  Session[]
@@ -53,6 +57,22 @@ model LoginAttempt {
   lastFailedAt DateTime
 
   @@index([lastFailedAt])
+}
+
+/// 메일로 보낸 1회용 로그인 코드. ⚠ 코드 원문은 저장하지 않는다(HMAC만).
+model AuthChallenge {
+  id        String @id
+  userId    String
+  /// login | enable
+  purpose   String
+  /// 코드를 보낸 주소
+  target    String
+  codeHash  String
+  attempts  Int    @default(0)
+  expiresAt String
+  createdAt String
+
+  @@unique([userId, purpose])
 }
 
 model Account {

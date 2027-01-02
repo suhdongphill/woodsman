@@ -122,6 +122,16 @@
     }
   ],
 
+  /**
+   * 메일 보내기(관리자 2단계 인증 코드) — Cloudflare Email Service.
+   * ⚠ 보내는 주소는 `src/lib/mail.ts`의 MAIL_FROM과 같아야 한다(테스트가 대조한다).
+   * ⚠ 받는 주소를 여기 적지 않는다. 저장소가 공개라 관리자 메일이 드러난다(운영 D1에만 있다).
+   * ⚠ 도메인을 Email Sending에 등록해야 실제로 나간다: `wrangler email sending enable portfolio-solutions.net`
+   */
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["login@portfolio-solutions.net"] }
+  ],
+
   "d1_databases": [
     {
       "binding": "DB",

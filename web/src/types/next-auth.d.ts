@@ -10,12 +10,15 @@ declare module "next-auth" {
     user: {
       id: string;
       role: Role;
+      /** 로그인할 때의 User.sessionEpoch. DB 값과 다르면 무효다(lib/session.ts) */
+      epoch: number;
     } & DefaultSession["user"];
   }
 
   /** Credentials authorize()와 Prisma 어댑터가 함께 돌려주는 사용자 */
   interface User {
     role?: string;
+    sessionEpoch?: number;
   }
 }
 
@@ -23,5 +26,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     uid?: string;
     role?: Role;
+    epoch?: number;
   }
 }

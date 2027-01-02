@@ -41,6 +41,7 @@ export const authConfig = {
       if (user) {
         token.uid = user.id;
         token.role = normalizeRole((user as { role?: unknown }).role);
+        token.epoch = user.sessionEpoch ?? 0;
       }
       return token;
     },
@@ -48,6 +49,8 @@ export const authConfig = {
       if (session.user) {
         session.user.id = (token.uid as string) ?? session.user.id;
         session.user.role = normalizeRole(token.role);
+        // 이 기능 전에 받은 토큰에는 값이 없다 — 0으로 본다(DB 기본값과 같아 로그인이 유지된다).
+        session.user.epoch = Number(token.epoch ?? 0);
       }
       return session;
     },

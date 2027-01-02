@@ -13,7 +13,7 @@
 import { AuthError } from "next-auth";
 import { hash } from "bcryptjs";
 import { createUser } from "./repository";
-import { signIn, signOut } from "@/lib/auth";
+import { signIn, signOut, TwoFactorMailFailed, TwoFactorRequired } from "@/lib/auth";
 import { safeNextPath } from "@/lib/access";
 import { emptyAuthFormState, type AuthFormState } from "./form-state";
 import { firstIssueMessage, loginSchema, registerSchema } from "./schema";
@@ -33,6 +33,23 @@ export async function loginAction(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  const challengeId = text(formData, "challengeId");
+  if (challengeId) {
+    try {
+      await signIn("credentials", {
+        challengeId,
+        code: text(formData, "code"),
+        redirectTo: safeNextPath(text(formData, "next")),
+      });
+    } catch (error) {
+      if (error instanceof AuthError) {
+        return { challengeId, error: "코드가 맞지 않거나 만료됐습니다. 계속 안 되면 처음부터 다시 로그인하세요." };
+      }
+      throw error;
+    }
+    return emptyAuthFormState;
+  }
+
   const parsed = loginSchema.safeParse({
     email: text(formData, "email"),
     password: text(formData, "password"),
@@ -44,6 +61,10 @@ export async function loginAction(
   try {
     await signIn("credentials", { ...parsed.data, redirectTo });
   } catch (error) {
+    if (error instanceof TwoFactorRequired) return { error: null, challengeId: error.challengeId };
+    if (error instanceof TwoFactorMailFailed) {
+      return { error: "로그인 코드를 메일로 보내지 못했습니다. 잠시 뒤 다시 시도하세요." };
+    }
     if (error instanceof AuthError) {
       return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
     }

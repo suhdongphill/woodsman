@@ -23,7 +23,9 @@ export const metadata: Metadata = {
  * 주소를 아는 사람이 들어와도 계정이 없으면 아무 일도 일어나지 않기 때문이다.
  *
  * 정책: 관리자 기본 비밀번호 힌트를 절대 표시하지 않는다.
- * 관리자 계정은 .env(ADMIN_EMAIL/ADMIN_PASSWORD) 시드 upsert로만 설정된다.
+ * 관리자 계정은 시드로만 **만들고**, 비밀번호와 2단계 인증은 `/admin/security`에서 바꾼다.
+ * ⚠ 「비밀번호 바꾸기」는 로그인을 먼저 시킨다. 메일만으로 비밀번호를 다시 정하게 하면 메일 하나로
+ *    비밀번호와 코드를 둘 다 얻어 2단계 인증이 1단계가 된다. 잊었을 때는 PC에서 `npm run admin:set`.
  */
 export default async function LoginPage({
   searchParams,
@@ -68,9 +70,15 @@ export default async function LoginPage({
             </Link>
           </>
         ) : (
-          <Link href="/" className="text-gold-400 hover:text-gold-500">
-            홈으로 돌아가기
-          </Link>
+          <>
+            <Link href="/login?next=%2Fadmin%2Fsecurity" className="text-gold-400 hover:text-gold-500">
+              로그인하고 비밀번호 바꾸기
+            </Link>
+            {" · "}
+            <Link href="/" className="text-gold-400 hover:text-gold-500">
+              홈으로 돌아가기
+            </Link>
+          </>
         )}
       </p>
     </div>

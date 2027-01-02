@@ -26,7 +26,7 @@
 `canslim/{catalog,score}` `report/{catalog,rules,context,tistory,link}` `quota`
 `quote/{kpi,envelope,parse,lookup}` `bucket-target`
 `ai/{catalog,persona,context,routing,retrieval,client}` `security-headers` `login-throttle`
-`calendar-draft` `secret-box` `publish-selection` `holding-tags` `verdict-mix` `leaders/view` `gcrm/home-frame` `gcrm/commentary` `research/import` `insight/draft` `public-terms` `macro/input-lag` `site-owner` `macro/fed-citation` `fonts` `income-design/{score,portfolio,growth,validate,explore,weakness,assemble,auto-score,picks,income-view}`
+`calendar-draft` `secret-box` `publish-selection` `holding-tags` `verdict-mix` `leaders/view` `gcrm/home-frame` `gcrm/commentary` `research/import` `insight/draft` `two-factor` `public-terms` `macro/input-lag` `site-owner` `macro/fed-citation` `fonts` `income-design/{score,portfolio,growth,validate,explore,weakness,assemble,auto-score,picks,income-view}`
 — 전부 테스트가 있다.
 
 거시 지표는 **섹터 하나 = 파일 하나**다(`src/lib/macro/sectors/<key>.ts`).
@@ -152,6 +152,8 @@ Worker 런타임은 `wrangler.jsonc`를 읽을 수 없어, 상한 같은 값을 
   다시 계산할 때 그때는 몰랐던 수정치가 섞인다. 규칙은 `lib/macro/vintage.ts`.
 - ⚠ 가입은 **항상 USER**. `role`을 폼·API로 받지 않는다. ADMIN은 시드로만 만든다.
 - ⚠ 로그인 실패 사유를 구분해 알려주지 않는다(계정 존재 여부 노출 방지).
+- ⚠ 관리자 2단계 인증 판단은 `lib/auth.ts`의 `authorize()` 안에 둔다(2027-01-02). 화면이나 서버 액션에서만 막으면
+  Auth.js 주소를 직접 불러 건너뛴다. 메일만으로 비밀번호를 다시 정하는 길도 만들지 않는다.
 - ⚠ 리다이렉트 대상은 **등록된 것만**. 쿼리로 받은 URL로 이동하지 않는다(오픈 리다이렉트).
 - ⚠ 커뮤니티·회원가입 코드는 **지우지 않는다.** 나중에 열려고 스위치로 잠가 둔 것이다
   (`src/lib/site-policy.ts`).

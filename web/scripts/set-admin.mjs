@@ -4,6 +4,10 @@
  *   npm run admin:set                 ← 물어보고 받는다 (실제 터미널 필요)
  *   npm run admin:apply               ← 묻지 않고 `.env`에 적힌 값을 그대로 적용한다
  *   npm run admin:set -- --remote     ← 운영(Cloudflare D1 + 시크릿)까지
+ *   npm run admin:set -- --remote --reset-2fa  ← 코드 메일을 못 받을 때: 2단계 인증도 끈다
+ *
+ * ⚠ 관리자 화면(/admin/security)에서 비밀번호를 바꾸면 `.env`에는 옛 값이 남는다.
+ *    그 뒤 `admin:apply`나 시드를 돌리면 옛 비밀번호로 되돌아간다.
  *
  * `--from-env`(= admin:apply)는 **비대화식**이다. 사람이 `.env`의 ADMIN_EMAIL·ADMIN_PASSWORD를
  * 직접 고친 뒤 이 명령으로 DB에 반영한다. 프롬프트를 띄울 수 없는 환경(스크립트·에이전트)에서
@@ -35,6 +39,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_PATH = join(ROOT, ".env");
 const REMOTE = process.argv.includes("--remote");
 const FROM_ENV = process.argv.includes("--from-env");
+const RESET_2FA = process.argv.includes("--reset-2fa");
 
 const ok = (msg) => console.log(`  ✓ ${msg}`);
 const die = (msg) => {
@@ -129,7 +134,12 @@ const passwordHash = await hash(password, 10);
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 const sql =
   `UPDATE User SET email = ${lit(email)}, passwordHash = ${lit(passwordHash)}, ` +
-  `updatedAt = ${lit(new Date().toISOString())} WHERE role = 'ADMIN'`;
+  // 기존 로그인을 모두 푼다 — 비밀번호를 바꾸는 이유가 유출일 수 있다.
+  `sessionEpoch = sessionEpoch + 1, ` +
+  (RESET_2FA ? `twoFactorEmail = NULL, ` : "") +
+  `updatedAt = ${lit(new Date().toISOString())} WHERE role = 'ADMIN'; ` +
+  // 옛 비밀번호로 받아 둔 로그인 코드도 함께 지운다.
+  `DELETE FROM AuthChallenge WHERE userId IN (SELECT id FROM User WHERE role = 'ADMIN')`;
 
 wrangler(["d1", "execute", "woodsman-db", "--local", "--command", sql, "-y"]);
 ok("로컬 D1의 관리자 계정 갱신");

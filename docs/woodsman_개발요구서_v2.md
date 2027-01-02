@@ -132,6 +132,7 @@ Prisma 스키마 `web/prisma/schema.prisma`가 원본. 주요 모델:
 | `Portfolio` / `Holding` / `PortfolioBucket` | 포트폴리오·보유·대분류(데이터로 내림) | **DB 연결 완료** (2026-08-21) |
 | `CommentReport` | 댓글 신고 | 스키마·관리자 화면 있음 (커뮤니티 잠금) |
 | `LoginAttempt` | 로그인 시도 제한 | 사용 중 |
+| `AuthChallenge` | 메일 2단계 인증 코드(HMAC만 · 10분) | 사용 중(2027-01-02) |
 | `Feed` | 티스토리 RSS | 스키마 + `/admin/feeds` |
 | `AdminLog` | **관리자 활동 로그** (누가·언제·무엇을) | 사용 중 (2026-08-30) · `/admin/logs` |
 
@@ -209,7 +210,7 @@ npm run db:setup       # 로컬 D1 마이그레이션 + 시드
 npm run check          # ⚠ dev를 먼저 끄고 실행 (Windows에서 .next가 깨진다)
 npm run cf:deploy      # 손 배포 (평소에는 main push의 자동배포를 쓴다)
 npm run ai:sync        # .env의 AI 키를 Cloudflare 시크릿으로
-npm run admin:set      # 관리자 계정 변경 (대화식)
+npm run admin:set      # 관리자 계정 변경 (대화식 · 평소에는 /admin/security에서 바꾼다)
 npm run admin:apply    # .env에 적힌 값으로 관리자 계정 반영 (비대화식)
 ```
 

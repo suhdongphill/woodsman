@@ -18,12 +18,41 @@ export type AuthUserRow = {
   role: string;
   /** 소셜 전용 계정은 null */
   passwordHash: string | null;
+  /** 로그인 코드를 받을 메일. null이면 2단계 인증이 꺼져 있다 */
+  twoFactorEmail: string | null;
+  sessionEpoch: number;
 };
+
+const USER_COLUMNS = "id, email, name, image, role, passwordHash, twoFactorEmail, sessionEpoch";
 
 export async function findUserByEmail(email: string): Promise<AuthUserRow | null> {
   return queryOne<AuthUserRow>(
-    `SELECT id, email, name, image, role, passwordHash FROM User WHERE email = ?`,
+    `SELECT ${USER_COLUMNS} FROM User WHERE email = ?`,
     [email],
+  );
+}
+
+export async function findUserById(id: string): Promise<AuthUserRow | null> {
+  return queryOne<AuthUserRow>(`SELECT ${USER_COLUMNS} FROM User WHERE id = ?`, [id]);
+}
+
+/**
+ * 비밀번호를 바꾸고 기존 로그인을 모두 푼다(sessionEpoch + 1).
+ * ⚠ 옛 비밀번호로 받아 둔 로그인 코드도 지운다 — 남기면 바꾼 뒤에도 그 코드로 들어온다.
+ */
+export async function updatePassword(userId: string, passwordHash: string): Promise<void> {
+  await execute(
+    `UPDATE User SET passwordHash = ?, sessionEpoch = sessionEpoch + 1, updatedAt = ? WHERE id = ?`,
+    [passwordHash, new Date().toISOString(), userId],
+  );
+  await execute(`DELETE FROM AuthChallenge WHERE userId = ?`, [userId]);
+}
+
+/** 켜면 기존 로그인을 모두 푼다 — 2단계를 거치지 않은 로그인이 남으면 켠 의미가 없다. */
+export async function setTwoFactorEmail(userId: string, email: string | null): Promise<void> {
+  await execute(
+    `UPDATE User SET twoFactorEmail = ?, sessionEpoch = sessionEpoch + ?, updatedAt = ? WHERE id = ?`,
+    [email, email ? 1 : 0, new Date().toISOString(), userId],
   );
 }
 
