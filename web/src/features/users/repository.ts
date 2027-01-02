@@ -74,7 +74,11 @@ export async function countAdmins(): Promise<number> {
  * 스키마의 연쇄 규칙대로 따라 지워진다: 로그인 수단(Account·Session)과 개인 포트폴리오는
  * 함께 삭제되고, **댓글은 남되 작성자 연결만 끊어진다**(`onDelete: SetNull`).
  * 남긴 글이 갑자기 사라지면 대화의 맥락이 무너지기 때문이다.
+ * ⚠ 댓글에는 닉네임이 따로 적혀 있다(authorName). 연결이 끊기기 전에 그것도 지운다 —
+ *    /privacy가 「탈퇴하면 닉네임을 지운다」고 약속한다.
  */
 export async function deleteUser(id: string): Promise<void> {
+  await execute(`UPDATE Comment SET authorName = '탈퇴한 회원' WHERE userId = ?`, [id]);
+  await execute(`DELETE FROM AuthChallenge WHERE userId = ?`, [id]);
   await execute(`DELETE FROM User WHERE id = ?`, [id]);
 }

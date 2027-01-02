@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PolicyList, PolicyPage, PolicySection } from "@/components/layout/PolicyPage";
 import { RoadmapTimeline } from "@/features/site/ui/RoadmapTimeline";
 import { BETA_NOTICE, VISION, isBeta } from "@/lib/site-status";
-import { getSiteBasics } from "@/lib/site-settings";
+import { getSiteBasics, getSitePolicy } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/about" },
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const { contactEmail } = await getSiteBasics();
+  const [{ contactEmail }, { signupEnabled }] = await Promise.all([getSiteBasics(), getSitePolicy()]);
   return (
     <PolicyPage
       eyebrow="ABOUT"
@@ -113,8 +113,8 @@ export default async function AboutPage() {
           items={[
             "종목 추천과 개별 상담 — 운영자는 투자자문업자가 아닙니다.",
             "유료 리딩·수익률 인증 서비스",
-            "회원 모집 — 현재 회원가입을 받지 않으며, 모든 글은 가입 없이 열려 있습니다.",
-            "단계가 올라가도 이 세 가지는 그대로입니다. 커뮤니티를 열어도 추천하는 자리가 아니라 원칙을 검증하는 자리로 둡니다.",
+            ...(signupEnabled ? [] : ["회원 모집 — 현재 회원가입을 받지 않으며, 모든 글은 가입 없이 열려 있습니다."]),
+            "단계가 올라가도 추천과 유료 리딩은 하지 않습니다. 커뮤니티를 열어도 추천하는 자리가 아니라 원칙을 검증하는 자리로 둡니다.",
           ]}
         />
         <p>

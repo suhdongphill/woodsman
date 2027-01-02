@@ -106,7 +106,7 @@ export const AI_CRAWLERS: AiCrawler[] = [
 ];
 
 /** 사람에게도 안 여는 곳은 크롤러에게도 안 연다. */
-export const CRAWLER_DISALLOW = ["/admin", "/admin/", "/login", "/register", "/api/"];
+export const CRAWLER_DISALLOW = ["/admin", "/admin/", "/login", "/register", "/me", "/api/"];
 
 /** robots.txt 규칙으로. `*` 규칙과 같은 차단 목록을 쓴다 — 어긋나면 정책이 두 개가 된다. */
 export function aiCrawlerRules(): { userAgent: string; allow: string; disallow: string[] }[] {

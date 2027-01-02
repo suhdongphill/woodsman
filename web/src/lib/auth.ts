@@ -16,9 +16,16 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
 import { consumeChallenge, findChallengeUserId, issueChallenge } from "@/features/auth/challenge";
-import { clearLoginAttempt, findUserById, type AuthUserRow } from "@/features/auth/repository";
+import { clearLoginAttempt, findUserByEmail, findUserById, type AuthUserRow } from "@/features/auth/repository";
 import { loginSchema } from "@/features/auth/schema";
 import { countFailure, isLocked, verifyPassword } from "@/features/auth/verify";
+import { cookies } from "next/headers";
+import { createMember, findLinkedUser } from "@/features/members/repository";
+import { normalizeRole } from "./access";
+import { PRIVACY_EFFECTIVE } from "./privacy-policy";
+import { getSitePolicy } from "./site-settings";
+import { decideSocialLogin, SIGNUP_COOKIE, unpackSignup } from "./social-login";
+import { emailField, nicknameField } from "@/features/auth/schema";
 
 /**
  * 비밀번호는 맞았고 메일 코드가 남았다. 로그인은 **아직 안 된 상태**다.
@@ -62,6 +69,53 @@ async function authorizeWithCode(challengeId: string, code: string) {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    /** 구글에서 돌아온 뒤. 새 사람이면 여기서 회원을 만든다. 판단은 `lib/social-login.ts`. */
+    async signIn({ account, profile }) {
+      if (!account || account.provider === "credentials") return true;
+      const linked = await findLinkedUser(account.provider, account.providerAccountId);
+      const email = emailField.safeParse(profile?.email);
+      const jar = await cookies();
+      const nickname = nicknameField.safeParse(unpackSignup(jar.get(SIGNUP_COOKIE)?.value));
+      const decision = decideSocialLogin({
+        linkedRole: linked ? normalizeRole(linked.role) : null,
+        emailVerified: profile?.email_verified === true && email.success,
+        emailTaken: !linked && email.success && (await findUserByEmail(email.data)) !== null,
+        signupEnabled: (await getSitePolicy()).signupEnabled,
+        nickname: nickname.success ? nickname.data : null,
+      });
+      if (decision.kind === "reject") return decision.to;
+      if (decision.kind === "create" && email.success) {
+        await createMember({
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+          email: email.data,
+          nickname: decision.nickname,
+          agreedPolicy: PRIVACY_EFFECTIVE,
+        });
+        jar.delete(SIGNUP_COOKIE);
+      }
+      return true;
+    },
+    /** 구글이 준 값 대신 우리 계정의 id·권한을 토큰에 담는다. */
+    async jwt(params) {
+      const { account, token } = params;
+      if (!account || account.provider === "credentials") return authConfig.callbacks.jwt(params);
+      const row = await findLinkedUser(account.provider, account.providerAccountId);
+      if (!row) throw new Error("구글 로그인 뒤 회원 행을 찾지 못했다");
+      return {
+        ...token,
+        sub: row.id,
+        uid: row.id,
+        role: normalizeRole(row.role),
+        epoch: row.sessionEpoch,
+        name: row.name,
+        email: row.email,
+        picture: null,
+      };
+    },
+  },
   providers: [
     ...authConfig.providers,
     Credentials({

@@ -57,24 +57,6 @@ export async function setTwoFactorEmail(userId: string, email: string | null): P
 }
 
 /**
- * 가입. **role은 인자로 받지 않는다** — 항상 USER로 고정한다.
- * 권한 승격 경로를 아예 만들지 않기 위해서다(ADMIN은 시드로만 생성).
- */
-export async function createUser(input: {
-  id: string;
-  email: string;
-  name: string;
-  passwordHash: string;
-}): Promise<void> {
-  const now = new Date().toISOString();
-  await execute(
-    `INSERT INTO User (id, email, name, role, passwordHash, createdAt, updatedAt)
-     VALUES (?, ?, ?, 'USER', ?, ?, ?)`,
-    [input.id, input.email, input.name, input.passwordHash, now, now],
-  );
-}
-
-/**
  * 로그인 시도 기록 — 무차별 대입 방어의 저장 계층.
  *
  * 판정은 `src/lib/login-throttle.ts`(순수 함수 + 테스트)가 한다. 여기서는 읽고 쓰기만 한다.

@@ -26,7 +26,7 @@
 `canslim/{catalog,score}` `report/{catalog,rules,context,tistory,link}` `quota`
 `quote/{kpi,envelope,parse,lookup}` `bucket-target`
 `ai/{catalog,persona,context,routing,retrieval,client}` `security-headers` `login-throttle`
-`calendar-draft` `secret-box` `publish-selection` `holding-tags` `verdict-mix` `leaders/view` `gcrm/home-frame` `gcrm/commentary` `research/import` `insight/draft` `two-factor` `public-terms` `macro/input-lag` `site-owner` `macro/fed-citation` `fonts` `income-design/{score,portfolio,growth,validate,explore,weakness,assemble,auto-score,picks,income-view}`
+`calendar-draft` `secret-box` `publish-selection` `holding-tags` `verdict-mix` `leaders/view` `gcrm/home-frame` `gcrm/commentary` `research/import` `insight/draft` `two-factor` `social-login` `public-terms` `macro/input-lag` `site-owner` `macro/fed-citation` `fonts` `income-design/{score,portfolio,growth,validate,explore,weakness,assemble,auto-score,picks,income-view}`
 — 전부 테스트가 있다.
 
 거시 지표는 **섹터 하나 = 파일 하나**다(`src/lib/macro/sectors/<key>.ts`).
@@ -157,7 +157,9 @@ Worker 런타임은 `wrangler.jsonc`를 읽을 수 없어, 상한 같은 값을 
 - ⚠ 리다이렉트 대상은 **등록된 것만**. 쿼리로 받은 URL로 이동하지 않는다(오픈 리다이렉트).
 - ⚠ 커뮤니티·회원가입 코드는 **지우지 않는다.** 나중에 열려고 스위치로 잠가 둔 것이다
   (`src/lib/site-policy.ts`).
-- ⚠ 가입을 열기 전에 `/privacy`를 먼저 갱신한다. 현재 "회원정보를 수집하지 않는다"고 명시돼 있다.
+- ⚠ 가입은 Google로만 받는다(2027-01-02). 관리자는 구글로 못 들어오고, 같은 메일의 계정에 자동으로 잇지 않는다
+  (`lib/social-login.ts` — 이으면 2단계 인증을 건너뛴다).
+- ⚠ 회원에게서 받는 정보를 바꾸면 `/privacy`와 `lib/privacy-policy.ts`의 시행일, 가입 화면의 동의 문구를 **먼저** 고친다.
 
 ## 7. 끝내기 전에
 

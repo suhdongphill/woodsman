@@ -43,9 +43,9 @@ export function SitePolicyForm({ flags }: { flags: SiteFlags }) {
           />
         </div>
         <p className="mt-3 border-t border-border/70 pt-3 text-[11px] leading-relaxed text-gray-500">
-          ⚠ 가입을 열기 전에 <strong className="text-gray-400">개인정보 처리방침</strong>의 수집
-          항목·목적·보유기간을 먼저 갱신하세요. 현재 방침에는 &ldquo;회원정보를 수집하지
-          않는다&rdquo;고 명시돼 있습니다.
+          가입은 Google 계정으로만 받습니다. Google 키(AUTH_GOOGLE_ID·AUTH_GOOGLE_SECRET)가 없으면 켜도
+          가입 화면은 닫힌 안내로 보입니다. 받는 정보를 바꾸려면 <strong className="text-gray-400">개인정보
+          처리방침</strong>을 먼저 고치세요.
         </p>
       </Card>
 

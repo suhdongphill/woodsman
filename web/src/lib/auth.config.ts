@@ -17,7 +17,10 @@ import { normalizeRole } from "./access";
 /** env에 ID/SECRET이 모두 있는 소셜만 등록한다(없는 버튼은 화면에도 안 나온다). */
 function socialProviders(): Provider[] {
   const list: Provider[] = [];
-  if (isSocialProviderConfigured("google")) list.push(Google);
+  // ⚠ 범위에서 profile을 뺐다 — 구글의 이름·사진을 받지 않는다(/privacy 1항의 수집 항목과 같아야 한다).
+  if (isSocialProviderConfigured("google")) {
+    list.push(Google({ authorization: { params: { scope: "openid email", prompt: "select_account" } } }));
+  }
   if (isSocialProviderConfigured("kakao")) list.push(Kakao);
   return list;
 }
@@ -25,7 +28,7 @@ function socialProviders(): Provider[] {
 export const authConfig = {
   providers: socialProviders(),
   session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
+  pages: { signIn: "/login", error: "/login" },
   /**
    * 자체 호스팅(Vercel이 아님)에서는 이 값이 없으면 Auth.js가 모든 요청을
    * UntrustedHost로 막아 프로덕션 로그인이 통째로 실패한다. 개발 서버는

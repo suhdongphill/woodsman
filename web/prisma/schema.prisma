@@ -35,6 +35,9 @@ model User {
   twoFactorEmail String?
   /// 비밀번호 변경·2단계 인증 켜기 때 1 오른다. 토큰의 값과 다르면 그 로그인은 무효다.
   sessionEpoch   Int     @default(0)
+  /// 회원이 개인정보 수집에 동의한 시각과 그때의 처리방침 시행일. 관리자는 null.
+  agreedAt       String?
+  agreedPolicy   String?
 
   accounts  Account[]
   sessions  Session[]

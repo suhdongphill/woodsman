@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/brand/Logo";
+import { FormError } from "@/components/ui/Input";
 import { LoginForm } from "@/features/auth/ui/LoginForm";
 import { SocialButtons } from "@/features/auth/ui/SocialButtons";
 import { safeNextPath } from "@/lib/access";
@@ -30,9 +31,10 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const next = safeNextPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const [user, policy] = await Promise.all([currentUser(), getSitePolicy()]);
 
   if (user) {
@@ -51,14 +53,31 @@ export default async function LoginPage({
         </h1>
         <p className="mt-1.5 text-[13px] text-muted">
           {policy.signupEnabled
-            ? "개인 포트폴리오와 댓글 기능을 이용하세요."
+            ? "회원은 가입할 때 쓴 Google 계정으로 로그인합니다."
             : "콘텐츠를 읽는 데는 로그인이 필요하지 않습니다."}
         </p>
       </div>
 
       <div className="bg-card border border-border rounded-2xl p-6">
-        <LoginForm next={next} />
-        <SocialButtons next={next} />
+        {params.error && (
+          <div className="mb-4">
+            <FormError message="로그인하지 못했습니다. 이 Google 계정으로는 들어올 수 없거나, 로그인 도중에 취소됐습니다." />
+          </div>
+        )}
+        {policy.signupEnabled ? (
+          <>
+            <SocialButtons next={next} />
+            {/* 운영자만 쓰는 길. 회원이 자기 비밀번호를 찾느라 헤매지 않게 접어 둔다. */}
+            <details className="mt-5 border-t border-border pt-4">
+              <summary className="cursor-pointer text-[12px] text-muted">운영자 로그인</summary>
+              <div className="mt-4">
+                <LoginForm next={next} />
+              </div>
+            </details>
+          </>
+        ) : (
+          <LoginForm next={next} />
+        )}
       </div>
 
       <p className="mt-6 text-center text-[13px] text-muted">

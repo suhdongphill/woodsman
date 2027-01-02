@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/brand/Logo";
 import { CheckIcon, LockIcon } from "@/components/icons";
 import { RegisterForm } from "@/features/auth/ui/RegisterForm";
-import { SocialButtons } from "@/features/auth/ui/SocialButtons";
 import { safeNextPath } from "@/lib/access";
+import { isSocialProviderConfigured } from "@/lib/auth-providers";
 import { currentUser } from "@/lib/session";
 import { getSitePolicy } from "@/lib/site-settings";
 import { getSiteBasics } from "@/lib/site-settings";
@@ -13,14 +13,8 @@ import { getSiteBasics } from "@/lib/site-settings";
 export const metadata: Metadata = {
   title: "회원가입",
   description:
-    "Woodsman은 현재 공개 회원가입을 받지 않습니다. 모든 콘텐츠는 가입 없이 읽을 수 있습니다.",
+    "Woodsman 회원가입 안내. 공개된 글은 가입 없이 읽을 수 있습니다.",
 };
-
-const BENEFITS = [
-  "개인 포트폴리오를 비공개로 관리",
-  "기존 브라우저(localStorage) 데이터 1회 가져오기",
-  "인사이트·게시판 댓글 참여",
-];
 
 /**
  * 회원가입 화면.
@@ -33,35 +27,36 @@ const BENEFITS = [
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; need?: string }>;
 }) {
-  const next = safeNextPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const [user, policy] = await Promise.all([currentUser(), getSitePolicy()]);
 
   if (user) redirect(next);
 
-  if (!policy.signupEnabled) return <SignupClosed />;
+  // ⚠ 구글 키가 없으면 눌러도 실패하는 가입 폼이 된다 — 닫힌 것으로 보인다.
+  const ready = isSocialProviderConfigured("google");
+  if (policy.signupEnabled && !ready) console.error("[auth] 가입은 켜졌는데 AUTH_GOOGLE_ID/SECRET이 없다");
+  if (!policy.signupEnabled || !ready) return <SignupClosed />;
 
   return (
     <div className="mx-auto max-w-md px-4 sm:px-6 py-16">
       <div className="flex flex-col items-center mb-8">
         <LogoMark size={44} />
         <h1 className="mt-4 text-xl font-bold text-ink">회원가입</h1>
-        <p className="mt-1.5 text-[13px] text-muted">30초면 끝납니다.</p>
+        <p className="mt-1.5 text-[13px] text-muted">
+          {policy.commentsEnabled ? "가입하면 글에 댓글을 남길 수 있습니다." : "Google 계정으로 가입합니다."}
+        </p>
       </div>
 
-      <ul className="bg-card border border-border rounded-2xl p-5 mb-5 space-y-2.5">
-        {BENEFITS.map((b) => (
-          <li key={b} className="flex items-center gap-2.5 text-[13px] text-gray-300">
-            <CheckIcon size={15} className="text-emerald-400 shrink-0" />
-            {b}
-          </li>
-        ))}
-      </ul>
-
+      {params.need === "agree" && (
+        <p className="mb-4 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-muted">
+          아직 회원이 아닙니다. 닉네임을 정하고 동의하면 바로 가입됩니다.
+        </p>
+      )}
       <div className="bg-card border border-border rounded-2xl p-6">
         <RegisterForm next={next} />
-        <SocialButtons next={next} />
       </div>
 
       <p className="mt-6 text-center text-[13px] text-muted">

@@ -21,7 +21,7 @@ import { clickDateKey } from "./outbound";
 export const viewDateKey = clickDateKey;
 
 /** 집계에서 빼는 경로. 운영 화면과 기계용 경로는 콘텐츠가 아니다. */
-const EXCLUDED_PREFIXES = ["/admin", "/api", "/login", "/register", "/go/", "/_next"];
+const EXCLUDED_PREFIXES = ["/admin", "/api", "/login", "/register", "/me", "/go/", "/_next"];
 
 /**
  * 기록할 경로로 정리한다. 기록할 수 없으면 null.

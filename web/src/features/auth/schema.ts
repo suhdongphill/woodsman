@@ -18,22 +18,19 @@ export const loginSchema = z.object({
   password: z.string().min(1, "비밀번호를 입력하세요."),
 });
 
-export const registerSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "닉네임은 2자 이상이어야 합니다.")
-    .max(20, "닉네임은 20자 이하여야 합니다."),
-  email: emailField,
-  password: z.string().min(8, "비밀번호는 8자 이상이어야 합니다.").max(72, "비밀번호가 너무 깁니다."),
-  // bcrypt는 72바이트를 넘는 입력을 조용히 잘라내므로 위에서 미리 막는다.
-  agree: z
-    .boolean()
-    .refine((v) => v === true, { message: "투자 판단 책임 고지에 동의해야 가입할 수 있습니다." }),
-});
+/** ⚠ 운영자로 오해할 이름은 받지 않는다. 띄어쓰기와 대소문자를 바꿔도 걸린다. */
+const RESERVED_NICKNAME = /woodsman|우즈맨|우드맨|운영자|관리자|admin/;
+
+export const nicknameField = z
+  .string()
+  .trim()
+  .min(2, "닉네임은 2자 이상이어야 합니다.")
+  .max(20, "닉네임은 20자 이하여야 합니다.")
+  .refine((v) => !RESERVED_NICKNAME.test(v.toLowerCase().replace(/[\s._-]/g, "")), {
+    message: "운영자로 오해할 수 있는 닉네임은 쓸 수 없습니다.",
+  });
 
 export type LoginInput = z.infer<typeof loginSchema>;
-export type RegisterInput = z.infer<typeof registerSchema>;
 
 /** zod 오류를 화면에 쓸 첫 메시지 하나로 줄인다. */
 export function firstIssueMessage(error: z.ZodError): string {

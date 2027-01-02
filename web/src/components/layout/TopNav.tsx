@@ -134,10 +134,10 @@ export function TopNav({
                     관리자
                   </Link>
                 )}
-                <span className="flex items-center gap-2 px-2 text-sm text-gray-300">
+                <Link href="/me" title="내 정보" className="flex items-center gap-2 px-2 text-sm text-gray-300 hover:text-ink">
                   <Avatar user={user} />
                   {displayName(user)}
-                </span>
+                </Link>
                 <form action={signOutAction}>
                   <button
                     type="submit"
@@ -195,10 +195,10 @@ export function TopNav({
 
             {user ? (
               <div className="pt-4 pb-2 space-y-3">
-                <div className="flex items-center gap-2 px-2 text-sm text-gray-300">
+                <Link href="/me" className="flex items-center gap-2 px-2 text-sm text-gray-300">
                   <Avatar user={user} />
                   {displayName(user)}
-                </div>
+                </Link>
                 <div className="flex gap-2">
                   {user.role === "ADMIN" && (
                     <LinkButton href="/admin" variant="outline" size="sm" full>

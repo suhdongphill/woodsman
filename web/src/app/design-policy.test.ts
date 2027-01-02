@@ -210,7 +210,7 @@ describe("사이트 자기소개 문장 (Step 5)", () => {
  */
 describe("공개 화면의 정본 주소", () => {
   /** robots.txt가 색인을 막는 화면은 정본을 밝힐 이유가 없다. */
-  const NOT_INDEXED = ["login", "register"];
+  const NOT_INDEXED = ["login", "register", "me"];
 
   it("⚠ 색인되는 공개 page.tsx는 전부 canonical을 선언한다", () => {
     const publicDir = join(SRC, "app", "(public)");
@@ -218,7 +218,7 @@ describe("공개 화면의 정본 주소", () => {
     for (const f of walk(publicDir)) {
       if (!f.endsWith("page.tsx")) continue;
       const rel = f.slice(publicDir.length);
-      if (NOT_INDEXED.some((seg) => rel.includes(seg))) continue;
+      if (rel.split(/[\\/]/).some((seg) => NOT_INDEXED.includes(seg))) continue;
       if (!readFileSync(f, "utf8").includes("canonical")) missing.push(rel);
     }
     expect(missing).toEqual([]);

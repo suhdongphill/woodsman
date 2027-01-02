@@ -11,12 +11,12 @@
  *    — 액션 엔드포인트는 화면과 무관하게 호출된다(2026-08-07 점검에서 잡혔다).
  */
 import { AuthError } from "next-auth";
-import { hash } from "bcryptjs";
-import { createUser } from "./repository";
+import { cookies } from "next/headers";
 import { signIn, signOut, TwoFactorMailFailed, TwoFactorRequired } from "@/lib/auth";
 import { safeNextPath } from "@/lib/access";
 import { emptyAuthFormState, type AuthFormState } from "./form-state";
-import { firstIssueMessage, loginSchema, registerSchema } from "./schema";
+import { firstIssueMessage, loginSchema, nicknameField } from "./schema";
+import { packSignup, SIGNUP_COOKIE, SIGNUP_COOKIE_MAX_AGE } from "@/lib/social-login";
 import { getSitePolicy } from "@/lib/site-settings";
 
 function text(formData: FormData, key: string): string {
@@ -75,47 +75,30 @@ export async function loginAction(
   return emptyAuthFormState;
 }
 
-export async function registerAction(
-  _prev: AuthFormState,
-  formData: FormData,
-): Promise<AuthFormState> {
-  // ⚠ 화면(/register)이 이미 막지만 액션은 스스로 확인한다.
-  //    닫혀 있는데 계정이 생기면 /privacy의 "회원정보를 수집하지 않는다"가 거짓이 된다.
+/**
+ * 가입: 닉네임과 동의를 쿠키에 담고 구글로 보낸다. 계정은 구글에서 돌아온 뒤에 만든다(lib/auth.ts).
+ * ⚠ 2027-01-02에 이메일·비밀번호 가입을 없앴다. 메일 확인도 비밀번호 찾기도 없는 반쪽 길이었다.
+ */
+export async function startSignupAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const policy = await getSitePolicy();
   if (!policy.signupEnabled) {
     console.error("[auth] 가입이 닫힌 상태에서 가입 시도가 들어왔다");
     return { error: "현재 공개 회원가입을 받지 않습니다." };
   }
+  const nickname = nicknameField.safeParse(text(formData, "nickname"));
+  if (!nickname.success) return { error: firstIssueMessage(nickname.error) };
+  if (!checked(formData, "agree") || !checked(formData, "age")) {
+    return { error: "만 14세 이상 확인과 개인정보 수집 동의가 필요합니다." };
+  }
 
-  const parsed = registerSchema.safeParse({
-    name: text(formData, "name"),
-    email: text(formData, "email"),
-    password: text(formData, "password"),
-    agree: checked(formData, "agree"),
+  (await cookies()).set(SIGNUP_COOKIE, packSignup(nickname.data), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: SIGNUP_COOKIE_MAX_AGE,
   });
-  if (!parsed.success) return { error: firstIssueMessage(parsed.error) };
-
-  const { name, email, password } = parsed.data;
-  const passwordHash = await hash(password, 12);
-
-  try {
-    await createUser({ id: crypto.randomUUID(), email, name, passwordHash });
-  } catch {
-    // email UNIQUE 위반(동시 가입 포함) — 사유를 구체적으로 나누지 않는다.
-    return { error: "이미 가입된 이메일이거나 가입 처리에 실패했습니다." };
-  }
-
-  const redirectTo = safeNextPath(text(formData, "next"));
-
-  try {
-    await signIn("credentials", { email, password, redirectTo });
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return { error: "가입은 완료됐습니다. 로그인 화면에서 다시 시도해 주세요." };
-    }
-    throw error;
-  }
-
+  await signIn("google", { redirectTo: safeNextPath(text(formData, "next")) });
   return emptyAuthFormState;
 }
 

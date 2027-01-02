@@ -2,43 +2,45 @@ import { OWNER_REAL_NAME } from "@/lib/site-owner";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PolicyList, PolicyPage, PolicySection } from "@/components/layout/PolicyPage";
-import { getSiteBasics } from "@/lib/site-settings";
+import { formatDate } from "@/lib/format";
+import { PRIVACY_EFFECTIVE } from "@/lib/privacy-policy";
+import { getSiteBasics, getSitePolicy } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
   title: "개인정보 처리방침",
   description:
-    "Woodsman은 현재 회원가입을 지원하지 않으며, 방문자의 개인정보를 직접 수집하지 않습니다.",
+    "Woodsman이 회원과 방문자에게서 무엇을 받고, 왜 쓰고, 언제 지우는지 적었습니다.",
 };
 
 export default async function PrivacyPage() {
-  const { contactEmail } = await getSiteBasics();
+  const [{ contactEmail }, { signupEnabled }] = await Promise.all([getSiteBasics(), getSitePolicy()]);
   return (
     <PolicyPage
       eyebrow="PRIVACY"
       title="개인정보 처리방침"
       description="지금 이 사이트가 무엇을 수집하고 무엇을 수집하지 않는지 그대로 적었습니다."
-      effectiveDate="2026년 12월 26일"
+      effectiveDate={formatDate(PRIVACY_EFFECTIVE)}
     >
-      <PolicySection title="1. 회원가입을 지원하지 않습니다">
+      <PolicySection title="1. 회원 정보">
         <p>
-          Woodsman은 운영자 한 사람이 자신의 계좌와 판단을 기록하는 개인 블로그입니다.{" "}
-          <strong className="text-ink">현재 공개 회원가입을 지원하지 않으며</strong>, 따라서
-          이름·이메일·연락처 등 <strong className="text-ink">회원 개인정보를 수집·저장하지
-          않습니다.</strong>
+          모든 방문자는 로그인 없이 공개된 글을 읽을 수 있습니다.{" "}
+          <strong className="text-ink">
+            {signupEnabled
+              ? "회원가입은 Google 계정으로만 받습니다."
+              : "회원가입은 아직 받지 않습니다. 아래는 가입을 열었을 때 받을 정보를 미리 알려 드리는 것입니다."}
+          </strong>
         </p>
-        <p>
-          모든 콘텐츠는 로그인이나 가입 없이 열람할 수 있습니다.{" "}
-          <Link href="/register" className="text-gold-400 hover:text-gold-500">
-            회원가입 안내
-          </Link>
-          에 이유를 적어 두었습니다.
-        </p>
-        <p className="rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-muted">
-          향후 댓글·커뮤니티 기능을 열어 회원가입을 받게 되면, 수집 항목·목적·보유기간을 이
-          방침에 먼저 반영하고 시행일을 갱신한 뒤에 시작합니다. 사전 고지 없이 수집을 시작하지
-          않습니다.
-        </p>
+        <PolicyList
+          items={[
+            "받는 정보 — Google 계정 식별번호, 메일 주소, 직접 정한 닉네임, 가입·동의한 시각. Google에 등록된 이름과 사진, 비밀번호는 받지 않습니다.",
+            "쓰는 목적 — 회원 확인과 로그인, 댓글 작성자 표시, 문의 대응. 광고나 홍보 메일에는 쓰지 않습니다.",
+            "보관 기간 — 탈퇴할 때까지. 탈퇴하면 바로 지우며, 장애 복구용 백업에서도 30일 안에 사라집니다.",
+            "공개되는 정보 — 댓글을 쓰면 닉네임이 댓글과 함께 보입니다. 메일 주소는 공개하지 않습니다.",
+            "가입 대상 — 만 14세 이상.",
+            "동의하지 않을 권리 — 동의하지 않으면 가입할 수 없지만, 공개된 글은 그대로 읽을 수 있습니다.",
+          ]}
+        />
       </PolicySection>
 
       <PolicySection title="2. 운영자 계정에 대하여">
@@ -118,18 +120,24 @@ export default async function PrivacyPage() {
       </PolicySection>
 
       <PolicySection title="5. 제3자 제공 및 위탁">
-        <p>
-          운영자는 수집한 정보를 제3자에게 판매하거나 제공하지 않습니다. 다만 사이트 운영에 필요한
-          호스팅·데이터베이스 서비스 이용 과정에서 해당 사업자의 인프라에 데이터가 저장될 수
-          있습니다.
-        </p>
+        <p>운영자는 수집한 정보를 제3자에게 판매하거나 제공하지 않습니다. 운영에 아래 회사의 서비스를 씁니다.</p>
+        <PolicyList
+          items={[
+            "Cloudflare, Inc.(미국) — 사이트 운영과 데이터베이스 보관. 회원 정보와 댓글이 이 회사의 서버에 저장됩니다.",
+            "Google LLC(미국) — 회원 로그인 확인. 로그인할 때 Google 화면으로 이동하며, 그 화면에는 Google의 방침이 적용됩니다.",
+          ]}
+        />
       </PolicySection>
 
       <PolicySection title="6. 이용자의 권리">
         <p>
-          회원정보를 수집하지 않으므로 열람·정정·삭제를 요청할 개인정보가 원칙적으로 존재하지
-          않습니다. 그럼에도 본인과 관련된 정보의 확인이나 삭제를 원하시면 아래로 연락 주시면
-          지체 없이 조치하겠습니다.
+          회원은 로그인한 뒤{" "}
+          <Link href="/me" className="text-gold-400 hover:text-gold-500">
+            내 정보
+          </Link>
+          에서 본인 정보를 확인하고, 닉네임을 바꾸고, 바로 탈퇴할 수 있습니다. 탈퇴해도 작성한 댓글은 남고 작성자는
+          「탈퇴한 회원」으로 바뀝니다. 댓글 삭제나 그 밖의 열람·정정·삭제·처리 정지는 아래 연락처로 요청하시면 지체
+          없이 조치하겠습니다.
         </p>
       </PolicySection>
 
@@ -145,7 +153,9 @@ export default async function PrivacyPage() {
         <p className="text-[12.5px] text-gray-500">
           이 방침이 변경될 경우 시행일을 갱신해 이 페이지에 공지합니다.
           <br />
-          최근 개정 · 2026년 12월 26일: 블로그 링크 누름 집계(쿠키·IP를 저장하지 않는 날짜별 합계) 항목을 추가.
+          최근 개정 · 2027년 1월 2일: 회원 정보(Google 가입)의 수집 항목·목적·보관 기간·탈퇴 방법과 이용하는 회사를 적었습니다.
+          <br />
+          이전 개정 · 2026년 12월 26일: 블로그 링크 누름 집계(쿠키·IP를 저장하지 않는 날짜별 합계) 항목을 추가.
           <br />
           이전 개정 · 2026년 10월 31일: 광고 항목을 「게재할 수 있습니다」에서 「게재합니다」로 고치고, 제3자 광고 쿠키와 거부 방법을 보탰습니다.
           <br />

@@ -15,13 +15,6 @@ export function SocialButtons({ next }: { next: string }) {
   if (providers.length === 0) return null;
 
   return (
-    <>
-      <div className="flex items-center gap-3 my-5">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-[11px] text-gray-600">또는</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
       <div className="space-y-2.5">
         {providers.map((p) => (
           <form key={p.id} action={socialLoginAction}>
@@ -36,6 +29,5 @@ export function SocialButtons({ next }: { next: string }) {
           </form>
         ))}
       </div>
-    </>
   );
 }
