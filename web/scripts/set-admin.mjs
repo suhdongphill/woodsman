@@ -30,6 +30,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { Writable } from "node:stream";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hash } from "bcryptjs";
@@ -58,21 +59,11 @@ function ask(question, fallback = "") {
   });
 }
 
-/** 가려서 받는 입력 — 타이핑한 글자가 터미널에 남지 않는다. */
+/** 가려서 받는 입력 — 타이핑한 글자가 터미널에 남지 않는다(readline의 출력을 버린다). */
 function askSecret(question) {
   return new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    // readline이 매 키 입력마다 다시 그리는 것을 가로채 별표조차 남기지 않는다.
-    const onWrite = (chunk, encoding, callback) => {
-      if (!chunk.toString().includes(question)) return callback();
-      return process.stdout.constructor.prototype.write.call(
-        process.stdout,
-        chunk,
-        encoding,
-        callback,
-      );
-    };
-    rl.output.write = onWrite;
+    const muted = new Writable({ write: (_chunk, _encoding, done) => done() });
+    const rl = createInterface({ input: process.stdin, output: muted, terminal: true });
     process.stdout.write(question);
     rl.question("", (answer) => {
       rl.close();
@@ -82,13 +73,17 @@ function askSecret(question) {
   });
 }
 
+/**
+ * ⚠ 셸을 거치지 않는다. Windows에서 `shell: true`로 부르면 공백이 든 SQL이 낱말마다 쪼개져
+ *    「Unknown arguments」로 실패했다 — `.env`만 바뀌고 DB는 그대로인 상태가 된다(2027-01-02).
+ */
+const WRANGLER = join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
 function wrangler(args, { input } = {}) {
-  return execFileSync("npx", ["wrangler", ...args], {
+  return execFileSync(process.execPath, [WRANGLER, ...args], {
     cwd: ROOT,
     encoding: "utf8",
     input,
     stdio: input === undefined ? ["ignore", "pipe", "inherit"] : ["pipe", "inherit", "inherit"],
-    shell: process.platform === "win32",
   });
 }
 
