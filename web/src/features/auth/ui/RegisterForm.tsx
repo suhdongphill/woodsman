@@ -26,7 +26,7 @@ export function RegisterForm({ next }: { next: string }) {
       />
       <div className="rounded-xl border border-border px-3.5 py-3 text-[12px] leading-relaxed text-muted">
         <p>받는 정보: Google 계정 식별번호, 메일 주소, 닉네임</p>
-        <p>쓰는 목적: 회원 확인, 댓글 작성자 표시, 문의 대응</p>
+        <p>쓰는 목적: 회원 확인, 질문·댓글 작성자 표시, 문의 대응</p>
         <p>보관 기간: 탈퇴할 때까지</p>
         <p>동의하지 않아도 되지만, 그러면 가입할 수 없습니다.</p>
       </div>

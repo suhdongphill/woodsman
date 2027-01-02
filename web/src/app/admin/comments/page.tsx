@@ -104,7 +104,7 @@ export default async function AdminCommentsPage({
                 <Td>
                   {c.postSlug ? (
                     <Link
-                      href={`/insights/${c.postSlug}`}
+                      href={c.postSlug === `q-${c.postId}` ? `/board/${c.postId}` : `/insights/${c.postSlug}`}
                       className="line-clamp-1 text-[12px] text-gray-400 hover:text-gold-400"
                     >
                       {c.postTitle ?? c.postSlug}

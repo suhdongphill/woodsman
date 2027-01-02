@@ -17,6 +17,7 @@ import { countPostsByStatus, loadLatestPostTitle } from "@/features/posts/reposi
 import { loadViewStatsSafe } from "@/features/analytics/service";
 import { ViewStatsCard } from "@/features/analytics/ui/ViewStats";
 import { countMembers } from "@/features/users/repository";
+import { countQuestionsToHandle } from "@/features/questions/repository";
 import { loadModelFreshness } from "@/features/diagnostics/model-freshness";
 import { ModelFreshnessCard } from "@/features/diagnostics/ui/ModelFreshnessCard";
 
@@ -32,7 +33,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
   // ⚠ 개수를 세려고 목록을 통째로 읽지 않는다 — 글은 본문까지, 사용자는 댓글 수까지 딸려 온다.
-  const [postCounts, latestTitle, views, memberCount, commentCounts, pending, aiUsage, aiConfig, freshness] =
+  const [postCounts, latestTitle, views, memberCount, commentCounts, pending, aiUsage, aiConfig, freshness, questions] =
     await Promise.all([
     countPostsByStatus(),
     loadLatestPostTitle(),
@@ -43,6 +44,7 @@ export default async function AdminDashboardPage() {
     loadProviderUsage(),
     loadAiConfig(),
     loadModelFreshness(),
+    countQuestionsToHandle(),
   ]);
   // ⚠ 전에는 목업(206K/1000K·전부 "연결됨")이라 키가 없어도 초록 점이 켜져 있었다.
   //    /admin/ai는 실제 env를 보고 "0/7 연결"이라 말해 같은 사실이 두 화면에서 달랐다.
@@ -94,8 +96,8 @@ export default async function AdminDashboardPage() {
         <StatTile
           label="댓글"
           value={`${commentCounts.all}건`}
-          sub={`승인 대기 ${commentCounts.pending} · 신고 ${commentCounts.reported}`}
-          tone={commentCounts.pending > 0 || commentCounts.reported > 0 ? "gold" : "default"}
+          sub={`승인 대기 ${commentCounts.pending} · 신고 ${commentCounts.reported} · 처리할 질문 ${questions}`}
+          tone={commentCounts.pending > 0 || commentCounts.reported > 0 || questions > 0 ? "gold" : "default"}
         />
         <StatTile
           label="발행 글"

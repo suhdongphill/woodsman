@@ -26,7 +26,7 @@ export function CommentSection({
   open = true,
   showAuthLinks = true,
 }: {
-  post: Post;
+  post: Pick<Post, "id" | "published" | "commentsEnabled">;
   comments: Comment[];
   policy: CommentPolicy;
   isLoggedIn?: boolean;

@@ -70,10 +70,16 @@ const COLUMNS = `id, slug, type, category, title, excerpt, body, format, bodyHtm
        thumbnailUrl, source, externalUrl, ticker, tags, commentsEnabled, published,
        viewCount, publishedAt, updatedAt`;
 
+/**
+ * ⚠ 회원 질문(type='QUESTION')은 같은 표에 있지만 **글이 아니다.** 여기 조회가 하나라도 이 조건을 빠뜨리면
+ *   승인 전 질문이 홈·RSS·사이트맵으로 샌다(`lib/questions.test.ts`가 지킨다). 질문은 features/questions가 읽는다.
+ */
+const NOT_QUESTION = `type <> 'QUESTION'`;
+
 /** 공개 목록 — 발행된 것만, 최신순. */
 export async function loadPublishedPosts(limit = 50): Promise<Post[]> {
   const rows = await queryAll<PostRow>(
-    `SELECT ${COLUMNS} FROM Post WHERE published = 1
+    `SELECT ${COLUMNS} FROM Post WHERE ${NOT_QUESTION} AND published = 1
       ORDER BY COALESCE(publishedAt, updatedAt) DESC LIMIT ?`,
     [limit],
   );
@@ -87,7 +93,7 @@ export async function loadPublishedPosts(limit = 50): Promise<Post[]> {
  */
 export async function loadSectionPosts(section: PostSection, limit = 10): Promise<Post[]> {
   const rows = await queryAll<PostRow>(
-    `SELECT ${COLUMNS} FROM Post WHERE published = 1 AND section = ?
+    `SELECT ${COLUMNS} FROM Post WHERE ${NOT_QUESTION} AND published = 1 AND section = ?
       ORDER BY COALESCE(publishedAt, updatedAt) DESC LIMIT ?`,
     [section, limit],
   );
@@ -97,19 +103,19 @@ export async function loadSectionPosts(section: PostSection, limit = 10): Promis
 /** 관리자 목록 — 미발행 포함. */
 export async function loadAllPosts(limit = 200): Promise<Post[]> {
   const rows = await queryAll<PostRow>(
-    `SELECT ${COLUMNS} FROM Post ORDER BY updatedAt DESC LIMIT ?`,
+    `SELECT ${COLUMNS} FROM Post WHERE ${NOT_QUESTION} ORDER BY updatedAt DESC LIMIT ?`,
     [limit],
   );
   return rows.map(toPost);
 }
 
 export async function findPost(id: string): Promise<Post | null> {
-  const row = await queryOne<PostRow>(`SELECT ${COLUMNS} FROM Post WHERE id = ?`, [id]);
+  const row = await queryOne<PostRow>(`SELECT ${COLUMNS} FROM Post WHERE ${NOT_QUESTION} AND id = ?`, [id]);
   return row ? toPost(row) : null;
 }
 
 export async function findPostBySlug(slug: string): Promise<Post | null> {
-  const row = await queryOne<PostRow>(`SELECT ${COLUMNS} FROM Post WHERE slug = ?`, [slug]);
+  const row = await queryOne<PostRow>(`SELECT ${COLUMNS} FROM Post WHERE ${NOT_QUESTION} AND slug = ?`, [slug]);
   return row ? toPost(row) : null;
 }
 
@@ -207,7 +213,7 @@ export function incrementPostViewCount(db: D1, slug: string): D1Statement {
 /** 발행·작성중 개수. ⚠ 개수를 세려고 글 목록을 통째로 읽지 않는다(본문까지 딸려 온다). */
 export async function countPostsByStatus(): Promise<{ published: number; draft: number }> {
   const row = await queryOne<{ total: number; published: number }>(
-    `SELECT COUNT(*) AS total, COALESCE(SUM(published), 0) AS published FROM Post`,
+    `SELECT COUNT(*) AS total, COALESCE(SUM(published), 0) AS published FROM Post WHERE ${NOT_QUESTION}`,
   );
   const total = row?.total ?? 0;
   const published = row?.published ?? 0;
@@ -217,7 +223,7 @@ export async function countPostsByStatus(): Promise<{ published: number; draft: 
 /** 관리자 대시보드가 "최근 글"에 쓰는 제목 한 줄. 본문은 읽지 않는다. */
 export async function loadLatestPostTitle(): Promise<string | null> {
   const row = await queryOne<{ title: string }>(
-    `SELECT title FROM Post ORDER BY updatedAt DESC LIMIT 1`,
+    `SELECT title FROM Post WHERE ${NOT_QUESTION} ORDER BY updatedAt DESC LIMIT 1`,
   );
   return row?.title ?? null;
 }

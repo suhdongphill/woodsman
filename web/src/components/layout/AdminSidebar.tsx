@@ -53,6 +53,7 @@ const MENU = [
   { href: "/admin/insight-drafts", label: "인사이트 초안", icon: FileTextIcon },
   // 티스토리 글 목록(2026-09-27) — 매일 자동 수집 · 숨기기 · 요약 고쳐 쓰기.
   { href: "/admin/blog", label: "블로그 글 목록", icon: RssIcon },
+  { href: "/admin/questions", label: "회원 질문", icon: MessageIcon },
   { href: "/admin/comments", label: "댓글 · 정책", icon: MessageIcon },
   { href: "/admin/ai", label: "AI 제공자", icon: BotIcon },
   { href: "/admin/feeds", label: "RSS 피드", icon: RssIcon },

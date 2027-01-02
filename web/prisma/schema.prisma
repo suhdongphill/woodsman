@@ -42,6 +42,7 @@ model User {
   accounts  Account[]
   sessions  Session[]
   comments  Comment[]
+  questions Post[]
   reports   CommentReport[]
   portfolio Portfolio?
 
@@ -240,7 +241,7 @@ model Post {
   id   String @id @default(cuid())
   slug String @unique
 
-  /// INSIGHT | ANALYSIS | NOTICE
+  /// INSIGHT | ANALYSIS | NOTICE | QUESTION(회원 질문 — 글 목록에서는 모두 뺀다)
   type     String
   category String?
 
@@ -275,6 +276,13 @@ model Post {
   commentsEnabled Boolean @default(true)
 
   published   Boolean   @default(false)
+  /// 아래 넷은 회원 질문(QUESTION)만 쓴다.
+  authorUserId String?
+  author       User?     @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  authorName   String?
+  answer       String?
+  answeredAt   DateTime?
+
   viewCount   Int       @default(0)
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -286,6 +294,7 @@ model Post {
   @@index([type])
   @@index([ticker])
   @@index([section, published, publishedAt])
+  @@index([authorUserId])
 }
 
 // ────────────── 댓글 ──────────────

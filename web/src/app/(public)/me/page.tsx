@@ -45,8 +45,8 @@ export default async function MePage() {
         <Card>
           <h2 className="mb-2 text-sm font-semibold text-ink">회원 탈퇴</h2>
           <p className="mb-4 text-[13px] leading-relaxed text-muted">
-            메일, 닉네임, Google 계정 연결을 바로 지웁니다. 작성한 댓글은 남고 작성자는 「탈퇴한 회원」으로
-            바뀝니다. 댓글까지 지우려면 탈퇴하기 전에{" "}
+            메일, 닉네임, Google 계정 연결을 바로 지웁니다. 작성한 질문과 댓글은 남고 작성자는 「탈퇴한
+            회원」으로 바뀝니다. 글까지 지우려면 탈퇴하기 전에{" "}
             <Link href="/privacy" className="text-gold-400 hover:text-gold-500">
               개인정보 처리방침
             </Link>

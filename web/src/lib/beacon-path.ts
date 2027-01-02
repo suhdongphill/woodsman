@@ -72,9 +72,9 @@ export const DYNAMIC_PATH_RULES: { template: string; matches: (segment: string) 
     matches: (s) => /^\d{4}-\d{2}-\d{2}$/.test(s),
   },
   {
-    // 게시글 id — 숫자만.
+    // 회원 질문 id — 만든 시각(ms) 숫자만.
     template: "/board/[id]",
-    matches: (s) => /^[0-9]{1,12}$/.test(s),
+    matches: (s) => /^[0-9]{1,13}$/.test(s),
   },
   {
     // 티커. ⚠ **문자열로만** 다룬다(`005930` → `5930`이 되면 국장 종목이 사라진다).

@@ -48,6 +48,17 @@ const ADMIN_SELECT = `
     FROM Comment c
     LEFT JOIN Post p ON p.id = c.postId`;
 
+/** 댓글을 달 수 있는 곳 — 글과 회원 질문 둘 다. 본문은 읽지 않는다. */
+export async function findCommentTarget(
+  id: string,
+): Promise<{ id: string; slug: string; published: boolean; commentsEnabled: boolean } | null> {
+  const row = await queryOne<{ id: string; slug: string; published: number; commentsEnabled: number }>(
+    `SELECT id, slug, published, commentsEnabled FROM Post WHERE id = ?`,
+    [id],
+  );
+  return row && { ...row, published: toBool(row.published), commentsEnabled: toBool(row.commentsEnabled) };
+}
+
 /** 탭이 곧 조건이다. 모르는 탭은 `resolveCommentTab`이 이미 걸러 온다. */
 function tabCondition(tab: CommentTab): string {
   switch (tab) {

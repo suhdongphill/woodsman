@@ -1,104 +1,97 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MessageIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { getSiteFlags, getSitePolicy } from "@/lib/site-settings";
-import { Chip } from "@/components/ui/Badge";
-import { BoardRow } from "@/components/ui/BoardRow";
-import { EmptyState } from "@/components/ui/Card";
-import { MessageIcon, LockIcon } from "@/components/icons";
-import { loadPublishedPosts } from "@/features/posts/repository";
+import { Badge } from "@/components/ui/Badge";
+import { LinkButton } from "@/components/ui/Button";
+import { Card, EmptyState } from "@/components/ui/Card";
+import { loadMyPendingQuestions, loadPublicQuestions, type Question } from "@/features/questions/repository";
+import { AskForm } from "@/features/questions/ui/QuestionForms";
+import { formatDate } from "@/lib/format";
+import { QUESTION_RULE } from "@/lib/questions";
+import { currentUser } from "@/lib/session";
+import { getSitePolicy } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/board" },
-  title: "커뮤니티",
-  description: "인사이트·종목분석·공지 게시판. 댓글로 의견을 나눕니다.",
+  title: "커뮤니티 — 묻고 답하기",
+  description: "거시 지표 읽는 법과 투자 원칙을 묻고, 운영자가 답합니다. 답변 아래에서 함께 토의합니다.",
 };
 
-const ALL = "전체";
-
-/** 실제로 발행된 글의 카테고리만 — 눌렀는데 0건인 칩을 만들지 않는다. */
-function categoriesOf(posts: { category?: string }[]): string[] {
-  const seen = new Set<string>();
-  for (const p of posts) if (p.category) seen.add(p.category);
-  return [ALL, ...[...seen].sort()];
-}
-
 /**
- * 개방 여부를 DB에서 읽으므로 정적 생성하면 안 된다.
- * 빌드 시점의 "닫힘" 판정이 그대로 구워져, 나중에 스위치를 켜도 열리지 않는다.
+ * 개방 여부를 DB에서 읽으므로 정적 생성하지 않는다.
+ * ⚠ 닫혀 있으면 404다. 링크만 숨기면 검색엔진과 광고 심사에 「빈 커뮤니티」가 보인다.
  */
 export const dynamic = "force-dynamic";
 
-/**
- * 커뮤니티가 닫혀 있으면 404로 응답한다.
- * 링크만 숨기고 페이지를 남겨두면 검색엔진과 광고 심사에 '빈 커뮤니티'가 노출된다.
- * 관리자가 `SiteConfig.communityEnabled`를 켜면 이 화면이 그대로 살아난다.
- */
-export default async function BoardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string }>;
-}) {
+export default async function BoardPage() {
   const policy = await getSitePolicy();
   if (!policy.communityEnabled) notFound();
 
-  const [flags, posts] = await Promise.all([getSiteFlags(), loadPublishedPosts(100)]);
-  const categories = categoriesOf(posts);
-  const raw = (await searchParams).category;
-  const selected = raw && categories.includes(raw) ? raw : ALL;
-  const shown = selected === ALL ? posts : posts.filter((p) => p.category === selected);
-
-  const notices = shown.filter((p) => p.type === "NOTICE");
-  const list = shown.filter((p) => p.type !== "NOTICE");
+  const me = await currentUser();
+  const [questions, mine] = await Promise.all([loadPublicQuestions(), me ? loadMyPendingQuestions(me.id) : []]);
 
   return (
     <>
-      <PageHeader
-        eyebrow="COMMUNITY"
-        title="커뮤니티"
-        description="글은 관리자가 작성하고, 회원은 댓글로 참여합니다. 🔒 표시는 댓글이 잠긴 글입니다."
-      />
-
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
-        {/* 카테고리 — 누르면 실제로 걸러진다. 검색은 아직 없어서 입력창을 두지 않는다. */}
-        <div className="mb-6 flex flex-wrap gap-2">
-          {categories.map((c) => (
-            <Chip
-              key={c}
-              active={c === selected}
-              href={c === ALL ? "/board" : `/board?category=${encodeURIComponent(c)}`}
-            >
-              {c}
-            </Chip>
-          ))}
-        </div>
-        {/* 상태 안내 */}
-        <div className="flex items-center gap-4 mb-3 text-[11px] text-gray-600">
-          <span className="flex items-center gap-1">
-            <MessageIcon size={12} /> 댓글 수
-          </span>
-          <span className="flex items-center gap-1">
-            <LockIcon size={12} /> 댓글 잠금
-          </span>
-          {!flags.commentsGloballyEnabled && (
-            <span className="text-yellow-500">현재 사이트 전체 댓글이 꺼져 있습니다</span>
-          )}
-        </div>
-
-        {shown.length === 0 ? (
-          <EmptyState title={selected === ALL ? "아직 게시글이 없습니다" : selected + " 글이 아직 없습니다"} />
+      <PageHeader eyebrow="COMMUNITY" title="묻고 답하기" description={QUESTION_RULE} />
+      <div className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-6">
+        {me ? (
+          <details className="rounded-2xl border border-border bg-card p-5">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">질문 올리기</summary>
+            <div className="mt-5">
+              <AskForm />
+            </div>
+          </details>
         ) : (
-          <div className="bg-card border border-border rounded-2xl overflow-hidden">
-            {notices.map((p) => (
-              <BoardRow key={p.id} post={p} />
-            ))}
-            {list.map((p) => (
-              <BoardRow key={p.id} post={p} />
-            ))}
-          </div>
+          <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] text-muted">읽기는 누구나, 질문과 댓글은 회원이 할 수 있습니다.</p>
+            {policy.signupEnabled && (
+              <LinkButton href="/login?next=%2Fboard" variant="outline" size="sm">
+                로그인하고 질문하기
+              </LinkButton>
+            )}
+          </Card>
         )}
 
+        {mine.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-sm font-semibold text-ink">확인을 기다리는 내 질문</h2>
+            <QuestionList questions={mine} />
+          </section>
+        )}
+
+        {questions.length === 0 ? (
+          <EmptyState title="아직 올라온 질문이 없습니다" />
+        ) : (
+          <QuestionList questions={questions} />
+        )}
       </div>
     </>
+  );
+}
+
+function QuestionList({ questions }: { questions: Question[] }) {
+  return (
+    <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+      {questions.map((q) => (
+        <li key={q.id} className="border-b border-border/70 last:border-b-0">
+          <Link href={`/board/${q.id}`} className="block px-4 py-3.5 transition-colors hover:bg-cardHover">
+            <span className="block text-sm text-ink">{q.title}</span>
+            <span className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px] text-muted">
+              <Badge tone={q.answer ? "emerald" : "neutral"}>
+                {!q.published ? "확인 대기" : q.answer ? "답변 완료" : "답변 대기"}
+              </Badge>
+              {q.authorName} · {formatDate(q.createdAt)}
+              {q.commentCount > 0 && (
+                <span className="flex items-center gap-1">
+                  <MessageIcon size={12} /> {q.commentCount}
+                </span>
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

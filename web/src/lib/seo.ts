@@ -198,3 +198,35 @@ export function articleJsonLd(input: {
     publisher: { "@type": "Organization", name: OWNER_PEN_NAME, url: absoluteUrl("/") },
   };
 }
+
+/** 답변이 달린 질문 한 쪽 = QAPage. ⚠ 답변이 없으면 만들지 않는다(타입이 강제한다). */
+export function questionJsonLd(q: {
+  id: string;
+  title: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+  answer: string;
+  answeredAt?: string;
+}) {
+  const url = absoluteUrl(`/board/${q.id}`);
+  return {
+    "@context": "https://schema.org",
+    "@type": "QAPage",
+    mainEntity: {
+      "@type": "Question",
+      name: q.title,
+      text: q.body,
+      answerCount: 1,
+      datePublished: q.createdAt,
+      author: { "@type": "Person", name: q.authorName },
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: q.answer,
+        url,
+        ...(q.answeredAt ? { datePublished: q.answeredAt } : {}),
+        author: ownerJsonLd(),
+      },
+    },
+  };
+}

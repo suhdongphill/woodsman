@@ -15,6 +15,7 @@ import { revalidatePath } from "next/cache";
 import {
   countRecentReports,
   createComment,
+  findCommentTarget,
   deleteComment,
   hasReportedComment,
   insertCommentReport,
@@ -40,7 +41,6 @@ import {
   checkReportThrottle,
   windowStart,
 } from "@/lib/comment-throttle";
-import { findPost } from "@/features/posts/repository";
 import { getSiteFlags, getSitePolicy } from "@/lib/site-settings";
 import { currentUser, requireAdmin } from "@/lib/session";
 
@@ -103,7 +103,7 @@ export async function submitCommentAction(
   const [policy, flags, post, user] = await Promise.all([
     getSitePolicy(),
     getSiteFlags(),
-    findPost(postId),
+    findCommentTarget(postId),
     currentUser(),
   ]);
 

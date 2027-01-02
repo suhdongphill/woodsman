@@ -79,6 +79,7 @@ export async function countAdmins(): Promise<number> {
  */
 export async function deleteUser(id: string): Promise<void> {
   await execute(`UPDATE Comment SET authorName = '탈퇴한 회원' WHERE userId = ?`, [id]);
+  await execute(`UPDATE Post SET authorName = '탈퇴한 회원' WHERE authorUserId = ?`, [id]);
   await execute(`DELETE FROM AuthChallenge WHERE userId = ?`, [id]);
   await execute(`DELETE FROM User WHERE id = ?`, [id]);
 }
