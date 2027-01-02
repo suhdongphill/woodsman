@@ -8,11 +8,13 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { findUserById } from "@/features/auth/repository";
 import { auth } from "./auth";
+import { normalizeTier, type MemberTier } from "./member-tier";
 import { loginPath, normalizeRole, type Role } from "./access";
 
 export type SessionUser = {
   id: string;
   role: Role;
+  tier: MemberTier;
   name: string | null;
   email: string | null;
   image: string | null;
@@ -36,6 +38,7 @@ export const currentUser = cache(async (): Promise<SessionUser | null> => {
     return {
       id: row.id,
       role: normalizeRole(row.role),
+      tier: normalizeTier(row.tier),
       name: row.name,
       email: row.email,
       image: row.image,

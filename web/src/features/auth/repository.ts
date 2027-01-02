@@ -16,6 +16,8 @@ export type AuthUserRow = {
   image: string | null;
   /** ADMIN | USER */
   role: string;
+  /** BASIC | FULL */
+  tier: string;
   /** 소셜 전용 계정은 null */
   passwordHash: string | null;
   /** 로그인 코드를 받을 메일. null이면 2단계 인증이 꺼져 있다 */
@@ -23,7 +25,7 @@ export type AuthUserRow = {
   sessionEpoch: number;
 };
 
-const USER_COLUMNS = "id, email, name, image, role, passwordHash, twoFactorEmail, sessionEpoch";
+const USER_COLUMNS = "id, email, name, image, role, tier, passwordHash, twoFactorEmail, sessionEpoch";
 
 export async function findUserByEmail(email: string): Promise<AuthUserRow | null> {
   return queryOne<AuthUserRow>(

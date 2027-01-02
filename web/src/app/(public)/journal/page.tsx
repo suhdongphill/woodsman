@@ -11,6 +11,8 @@ import { summarizePerformance } from "@/lib/performance";
 import { DataModeNotice } from "@/components/ui/DataModeNotice";
 import { getSiteBasics } from "@/lib/site-settings";
 import { loadPublishedJournal, loadSnapshots } from "@/features/journal/repository";
+import { viewerCanSee } from "@/features/members/access";
+import { MemberGate } from "@/features/members/ui/MemberGate";
 import { emptyListingRobots } from "@/lib/sitemap";
 
 /**
@@ -33,10 +35,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 export default async function JournalPage() {
-  const [entries, snapshots, basics] = await Promise.all([
+  const [entries, snapshots, basics, open] = await Promise.all([
     loadPublishedJournal(),
     loadSnapshots(),
     getSiteBasics(),
+    viewerCanSee("journal"),
   ]);
   const perf = summarizePerformance(snapshots);
 
@@ -82,7 +85,12 @@ export default async function JournalPage() {
         </Card>
 
         <div className="mt-8">
-          <JournalTimeline entries={entries} />
+          {!open && (
+            <div className="mb-6">
+              <MemberGate area="journal" next="/journal" />
+            </div>
+          )}
+          <JournalTimeline entries={entries} brief={!open} />
         </div>
 
         {/* 기록을 다 읽은 자리 — 블로그 유도 먼저 */}

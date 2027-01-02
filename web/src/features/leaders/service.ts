@@ -13,7 +13,8 @@ export type LeadersState =
   | { state: "empty" }
   | { state: "error" };
 
-export async function loadLeadersView(today: string): Promise<LeadersState> {
+/** ⚠ 보유 표시는 포트폴리오 상세를 볼 수 있는 사람에게만 — 아니면 여기로 보유 종목이 샌다. */
+export async function loadLeadersView(today: string, showHeld: boolean): Promise<LeadersState> {
   try {
     const runs = await loadLeaderRuns(2);
     if (!runs.length) return { state: "empty" };
@@ -23,7 +24,7 @@ export async function loadLeadersView(today: string): Promise<LeadersState> {
       loadLeaderMembers(run.id),
       prevRun ? loadLeaderClasses(prevRun.id) : Promise.resolve(undefined),
       // 보유 표시는 덤이다 — 못 읽어도 화면은 그린다(남기기는 한다).
-      loadPublishedHoldings().catch((error) => {
+      (showHeld ? loadPublishedHoldings() : Promise.resolve([])).catch((error) => {
         console.error("[leaders] 운영 포트폴리오를 못 읽어 보유 표시를 뺀다", error);
         return [];
       }),

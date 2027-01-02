@@ -8,6 +8,9 @@ import { formatDate } from "@/lib/format";
 import { requireAdmin } from "@/lib/session";
 import { decideUserDelete, deleteSideEffects } from "@/lib/user-delete";
 import { countAdmins, loadUsers } from "@/features/users/repository";
+import { loadAccessLevels } from "@/features/members/access";
+import { AccessLevelsForm, TierForm } from "@/features/users/ui/TierForms";
+import { getSitePolicy } from "@/lib/site-settings";
 import { DeleteUserButton } from "@/features/users/ui/DeleteUserButton";
 
 export const metadata: Metadata = { title: "사용자" };
@@ -24,7 +27,12 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminUsersPage() {
   const me = await requireAdmin("/admin/users");
-  const [users, adminCount] = await Promise.all([loadUsers(), countAdmins()]);
+  const [users, adminCount, levels, policy] = await Promise.all([
+    loadUsers(),
+    countAdmins(),
+    loadAccessLevels(),
+    getSitePolicy(),
+  ]);
 
   const members = users.filter((u) => u.role !== "ADMIN");
 
@@ -32,13 +40,26 @@ export default async function AdminUsersPage() {
     <AdminShell>
       <AdminPageHeader
         title="사용자 · 권한"
-        description="가입 계정을 확인하고 삭제합니다. 콘텐츠 작성은 ADMIN만 가능합니다."
+        description="회원 등급과 화면별 공개 범위를 정하고, 가입 계정을 관리합니다."
       />
 
       <div className="mb-5 flex flex-wrap gap-2">
         <Badge tone="gold">관리자 {adminCount}</Badge>
         <Badge tone="neutral">회원 {members.length}</Badge>
       </div>
+
+      <Card className="mb-6">
+        <h2 className="mb-1 text-sm font-semibold text-ink">상세를 누구에게 보일까요</h2>
+        <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
+          요약은 늘 공개되고 아래 내용만 가려집니다. 새로 가입하면 일반회원이고, 정회원은 아래 목록에서 지정합니다.
+          {!policy.signupEnabled && (
+            <strong className="mt-1 block text-ink">
+              지금은 가입이 닫혀 있습니다. 범위를 좁히면 운영자 말고는 아무도 상세를 볼 수 없습니다.
+            </strong>
+          )}
+        </p>
+        <AccessLevelsForm levels={levels} />
+      </Card>
 
       <Card className="mb-6 flex items-start gap-3">
         <AlertIcon size={16} className="mt-0.5 shrink-0 text-yellow-500" />
@@ -62,7 +83,7 @@ export default async function AdminUsersPage() {
           <thead>
             <Tr>
               <Th>계정</Th>
-              <Th className="w-24">권한</Th>
+              <Th className="w-44">등급</Th>
               <Th className="w-24 text-right">댓글</Th>
               <Th className="w-28">가입</Th>
               <Th className="w-64 text-right">관리</Th>
@@ -86,7 +107,7 @@ export default async function AdminUsersPage() {
                     {user.role === "ADMIN" ? (
                       <Badge tone="gold">ADMIN</Badge>
                     ) : (
-                      <Badge tone="neutral">USER</Badge>
+                      <TierForm id={user.id} tier={user.tier} name={user.name ?? user.email} />
                     )}
                   </Td>
                   <Td className="text-right tabular-nums text-muted">{user.commentCount}</Td>

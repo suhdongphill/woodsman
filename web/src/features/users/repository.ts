@@ -6,6 +6,7 @@
  */
 import { execute, queryAll, queryOne } from "@/lib/d1";
 import { normalizeRole } from "@/lib/access";
+import { AREA_KEYS, GATED_AREAS, normalizeTier, type AccessLevels, type MemberTier } from "@/lib/member-tier";
 import type { DeleteTarget } from "@/lib/user-delete";
 import type { UserRow } from "@/lib/types";
 
@@ -14,6 +15,7 @@ type Row = {
   email: string;
   name: string | null;
   role: string;
+  tier: string;
   createdAt: string;
   commentCount: number;
 };
@@ -21,7 +23,7 @@ type Row = {
 /** 가입자 목록. 댓글 수를 함께 센다(지우기 전에 무엇이 사라지는지 보여주려고). */
 export async function loadUsers(limit = 200): Promise<UserRow[]> {
   const rows = await queryAll<Row>(
-    `SELECT u.id, u.email, u.name, u.role, u.createdAt,
+    `SELECT u.id, u.email, u.name, u.role, u.tier, u.createdAt,
             (SELECT COUNT(*) FROM Comment c WHERE c.userId = u.id) AS commentCount
        FROM User u
       ORDER BY u.createdAt DESC
@@ -35,6 +37,7 @@ export async function loadUsers(limit = 200): Promise<UserRow[]> {
     name: r.name ?? undefined,
     // ⚠ DB 값을 그대로 믿지 않는다 — 좁히는 일은 access.normalizeRole이 한다.
     role: normalizeRole(r.role),
+    tier: normalizeTier(r.tier),
     createdAt: r.createdAt,
     commentCount: r.commentCount,
   }));
@@ -50,6 +53,22 @@ export async function findDeleteTarget(id: string): Promise<DeleteTarget | null>
     [id],
   );
   return row ? { id: row.id, email: row.email, role: normalizeRole(row.role) } : null;
+}
+
+/** 등급을 바꾼다. ⚠ 관리자는 등급과 상관없이 모두 보므로 건드리지 않는다. */
+export async function setMemberTier(id: string, tier: MemberTier): Promise<void> {
+  await execute(`UPDATE User SET tier = ?, updatedAt = ? WHERE id = ? AND role <> 'ADMIN'`, [
+    tier,
+    new Date().toISOString(),
+    id,
+  ]);
+}
+
+export async function saveAccessLevels(levels: AccessLevels): Promise<void> {
+  await execute(
+    `UPDATE SiteConfig SET ${AREA_KEYS.map((k) => `${GATED_AREAS[k].column} = ?`).join(", ")}, updatedAt = ? WHERE id = 'singleton'`,
+    [...AREA_KEYS.map((k) => levels[k]), new Date().toISOString()],
+  );
 }
 
 /** 관리자를 뺀 회원 수. ⚠ 세려고 목록을 통째로 읽지 않는다. */

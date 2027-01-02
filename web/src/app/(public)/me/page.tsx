@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { findMemberSince } from "@/features/members/repository";
 import { NicknameForm, WithdrawForm } from "@/features/members/ui/MemberForms";
 import { formatDate } from "@/lib/format";
+import { TIER_LABEL } from "@/lib/member-tier";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "내 정보", robots: { index: false, follow: false } };
@@ -23,6 +24,12 @@ export default async function MePage() {
             <dt className="w-16 shrink-0 text-muted">메일</dt>
             <dd className="break-all text-ink">{me.email}</dd>
           </div>
+          {me.role !== "ADMIN" && (
+            <div className="flex gap-3">
+              <dt className="w-16 shrink-0 text-muted">등급</dt>
+              <dd className="text-ink">{TIER_LABEL[me.tier]}</dd>
+            </div>
+          )}
           {since && (
             <div className="flex gap-3">
               <dt className="w-16 shrink-0 text-muted">가입일</dt>

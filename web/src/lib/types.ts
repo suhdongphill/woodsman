@@ -13,6 +13,8 @@ export type Role = "ADMIN" | "USER";
  */
 export type FunctionType = "GROWTH" | "INCOME" | "DEFENSE";
 
+import type { MemberTier } from "./member-tier";
+
 export type PostType = "INSIGHT" | "ANALYSIS" | "NOTICE";
 export type PostSource = "SELF" | "TISTORY";
 
@@ -200,6 +202,7 @@ export interface UserRow {
   email: string;
   name?: string;
   role: Role;
+  tier: MemberTier;
   createdAt: string;
   commentCount: number;
 }

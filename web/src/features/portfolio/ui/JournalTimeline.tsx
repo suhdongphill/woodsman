@@ -34,7 +34,8 @@ const ACTION: Record<JournalAction, { label: string; className: string; dot: str
   },
 };
 
-export function JournalTimeline({ entries }: { entries: JournalEntry[] }) {
+/** `brief`면 날짜·종류·제목만 그린다 — 상세가 회원 전용일 때. 종목·이유·체결가는 응답에 아예 싣지 않는다. */
+export function JournalTimeline({ entries, brief = false }: { entries: JournalEntry[]; brief?: boolean }) {
   if (entries.length === 0) {
     return <p className="text-[13px] text-muted">아직 기록이 없습니다.</p>;
   }
@@ -59,7 +60,7 @@ export function JournalTimeline({ entries }: { entries: JournalEntry[] }) {
                 <time className="text-[11px] text-gray-500" dateTime={e.date}>
                   {formatDate(e.date)}
                 </time>
-                {e.name && (
+                {!brief && e.name && (
                   <span className="text-[11px] text-muted">
                     {e.name}
                     {e.ticker && <span className="ml-1 font-mono text-gray-600">{e.ticker}</span>}
@@ -68,16 +69,16 @@ export function JournalTimeline({ entries }: { entries: JournalEntry[] }) {
               </div>
 
               <h3 className="mt-2.5 text-[15px] font-semibold text-ink">{e.title}</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-gray-300">{e.body}</p>
+              {!brief && <p className="mt-2 text-[13px] leading-relaxed text-gray-300">{e.body}</p>}
 
               {/* ⚠ 수량은 공개하지 않는다(2026-11-07). 체결가만 적는다. */}
-              {e.price != null && (
+              {!brief && e.price != null && (
                 <p className="mt-3 border-t border-border/70 pt-3 text-[12px] text-muted tabular-nums">
                   체결가 {formatNumber(e.price, e.currency ?? "KRW")}
                 </p>
               )}
 
-              {e.postSlug && (
+              {!brief && e.postSlug && (
                 <Link
                   href={`/insights/${e.postSlug}`}
                   className="mt-3 inline-flex items-center gap-0.5 text-[12px] text-gold-400 hover:text-gold-500"

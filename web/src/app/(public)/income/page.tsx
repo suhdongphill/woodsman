@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { viewerCanSee } from "@/features/members/access";
+import { MemberGate } from "@/features/members/ui/MemberGate";
 import { cache } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -35,7 +37,8 @@ const pct = (v: number) => `${v.toFixed(1)}%`;
  * ⚠ 비중·배당수익률만 낸다. 점수·판정은 관리자 화면에만 있다(운영자 결정 12/24).
  */
 export default async function IncomePage() {
-  const [result, basics] = await Promise.all([load(), getSiteBasics()]);
+  // ⚠ 배당주 목록도 포트폴리오의 종목별 비중이다 — 같은 범위를 따른다.
+  const [result, basics, open] = await Promise.all([load(), getSiteBasics(), viewerCanSee("portfolio")]);
 
   return (
     <>
@@ -74,7 +77,8 @@ export default async function IncomePage() {
               )}
               {result.view.priceAsOf && ` · 주가 ${formatDate(result.view.priceAsOf)}`}
             </p>
-            <Card padding="p-0">
+            {!open && <MemberGate area="portfolio" next="/income" />}
+            {open && <Card padding="p-0">
               <table className="w-full text-[13px]">
                 <caption className="sr-only">ISA 계좌에 담은 배당주의 비중과 배당수익률</caption>
                 <thead className="text-left text-[12px] text-muted">
@@ -99,7 +103,7 @@ export default async function IncomePage() {
                   ))}
                 </tbody>
               </table>
-            </Card>
+            </Card>}
             <p className="text-[12.5px] leading-relaxed text-gray-500">
               비중은 현금을 포함한 ISA 계좌 전체에 대한 비율입니다. 배당수익률은 최근에 지급한 배당을 현재 주가로 나눈
               값이라, 앞으로 받을 배당과 다를 수 있습니다. 매수 권유가 아닙니다. 계좌 전체의 구성은{" "}

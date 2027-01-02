@@ -7,7 +7,8 @@ import { divergingWidth, supplyText, type Group } from "@/lib/leaders/view";
  * 순서는 볼트 그대로(상류 전력 → 반도체 → 연결 → 데이터센터 → 모델 → 피지컬 AI, 그리고 한국 축) — 흐름의 순서 자체가 정보다.
  * ⚠ 수급 칩은 「실측」과 「프록시」를 반드시 구분해 적는다 — ETF 거래대금은 순유입이 아니다.
  */
-export function LayerFlow({ groups }: { groups: Group[] }) {
+/** `linked=false`면 아래 종목 칸이 없는 것이다(회원 전용) — 갈 곳 없는 링크를 걸지 않는다. */
+export function LayerFlow({ groups, linked = true }: { groups: Group[]; linked?: boolean }) {
   const maxAbs = Math.max(0, ...groups.map((g) => Math.abs(g.rsMedianM3 ?? 0)));
   return (
     <section>
@@ -23,9 +24,13 @@ export function LayerFlow({ groups }: { groups: Group[] }) {
             return (
               <li key={g.groupId} className="border-t border-border first:border-t-0 px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <a href={`#layer-${g.groupId}`} className="text-[14px] font-semibold text-ink hover:text-gold-400">
-                    {g.name}
-                  </a>
+                  {linked ? (
+                    <a href={`#layer-${g.groupId}`} className="text-[14px] font-semibold text-ink hover:text-gold-400">
+                      {g.name}
+                    </a>
+                  ) : (
+                    <span className="text-[14px] font-semibold text-ink">{g.name}</span>
+                  )}
                   <span className="text-[11.5px] text-gray-500">
                     주도주 <strong className="text-ink">{g.leaders}</strong> / {g.members.length}곳
                     {g.prime > 0 && ` · ★★ ${g.prime}`}

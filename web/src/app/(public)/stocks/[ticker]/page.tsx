@@ -17,6 +17,8 @@ import { canonicalFor } from "@/lib/report/file";
 import { loadContext } from "@/features/reports/context-repo";
 import { SiteContextCard } from "@/features/reports/ui/SiteContextCard";
 import { loadPublishedPosts } from "@/features/posts/repository";
+import { viewerCanSee } from "@/features/members/access";
+import { MemberGate } from "@/features/members/ui/MemberGate";
 import { findPublishedHoldingByTicker } from "@/features/portfolio/repository";
 import { loadBuckets } from "@/features/portfolio/buckets-repo";
 
@@ -79,9 +81,10 @@ export default async function StockReportPage({ params }: Props) {
   // ⚠ 얼려 둔 스냅숏이다. 오늘 값으로 갱신하지 않는다 — 본문의 논지가 참조한 숫자다.
   const snapshot = await loadContext(report.ticker);
   // ⚠ 분류 이름·색은 DB에 있다(관리자가 바꾼다). 종목과 함께 병렬로 읽는다.
-  const [holding, buckets] = await Promise.all([
+  const [holding, buckets, open] = await Promise.all([
     findPublishedHoldingByTicker(report.ticker),
     loadBuckets(),
+    viewerCanSee("portfolio"),
   ]);
   const related = (await loadPublishedPosts(50))
     .filter((p) => p.ticker === report.ticker)
@@ -138,7 +141,9 @@ export default async function StockReportPage({ params }: Props) {
           {snapshot && <SiteContextCard snapshot={snapshot} />}
 
           {/* 대표 포트폴리오 편입 여부 */}
-          {holding ? (
+          {!open ? (
+            <MemberGate area="portfolio" next={`/stocks/${report.ticker}`} />
+          ) : holding ? (
             <Card>
               <CardTitle
                 action={

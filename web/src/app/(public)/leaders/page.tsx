@@ -3,6 +3,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { StatTile } from "@/components/ui/StatBar";
+import { viewerCanSee } from "@/features/members/access";
+import { MemberGate } from "@/features/members/ui/MemberGate";
 import { loadLeadersView } from "@/features/leaders/service";
 import { LayerFlow } from "@/features/leaders/ui/LayerFlow";
 import { LeaderChanges } from "@/features/leaders/ui/LeaderChanges";
@@ -35,7 +37,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function LeadersPage() {
   const today = new Date().toISOString().slice(0, 10);
-  const [result, sectors] = await Promise.all([loadLeadersView(today), loadSectorStrengths()]);
+  const [result, sectors, open] = await Promise.all([
+    viewerCanSee("portfolio").then((showHeld) => loadLeadersView(today, showHeld)),
+    loadSectorStrengths(),
+    viewerCanSee("leaders"),
+  ]);
 
   return (
     <>
@@ -104,17 +110,18 @@ export default async function LeadersPage() {
                   </div>
                 </section>
 
-                <LeaderChanges changes={v.changes} prevRunId={v.prevRunId} />
+                {open && <LeaderChanges changes={v.changes} prevRunId={v.prevRunId} />}
 
-                <LayerFlow groups={v.groups} />
+                <LayerFlow groups={v.groups} linked={open} />
 
-                <div className="space-y-10">
+                {!open && <MemberGate area="leaders" next="/leaders" />}
+                {open && <div className="space-y-10">
                   {v.groups.map((g) => (
                     <LayerMembers key={g.groupId} group={g} />
                   ))}
-                </div>
+                </div>}
 
-                {v.fit && <LeaderFit fit={v.fit} />}
+                {open && v.fit && <LeaderFit fit={v.fit} />}
               </>
             );
           })()

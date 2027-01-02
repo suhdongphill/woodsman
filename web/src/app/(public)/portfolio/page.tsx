@@ -16,6 +16,8 @@ import { fillProgressPct, holdingValueKrw, summarizeAllocation, holdingWeightsPc
 import { summarizeManualPrices } from "@/lib/manual-price";
 import { DataModeNotice } from "@/components/ui/DataModeNotice";
 import { getSiteBasics } from "@/lib/site-settings";
+import { viewerCanSee } from "@/features/members/access";
+import { MemberGate } from "@/features/members/ui/MemberGate";
 import { loadPublishedJournal, loadSnapshots } from "@/features/journal/repository";
 import { loadPublishedHoldings, loadRebalances, loadAllHoldings } from "@/features/portfolio/repository";
 import { countPublicIncome } from "@/features/income-design/public-service";
@@ -71,6 +73,9 @@ export default async function PortfolioPage() {
     allHoldings,
     macro,
     incomeCount,
+    open,
+    journalOpen,
+    leadersOpen,
   ] = await Promise.all([
     loadSnapshots(),
     loadPublishedJournal(3),
@@ -85,6 +90,9 @@ export default async function PortfolioPage() {
     loadAllHoldings(),
     loadMacroOverview(),
     countPublicIncome(),
+    viewerCanSee("portfolio"),
+    viewerCanSee("journal"),
+    viewerCanSee("leaders"),
   ]);
 
   /**
@@ -140,6 +148,8 @@ export default async function PortfolioPage() {
     : null;
   const weights = account?.weights ?? holdingWeightsPct(published, usdKrw.rate);
   const cardProps = (h: ModelHolding) => ({
+    // 카드의 판정 칩은 주도주 화면의 상세다 — 그쪽이 잠기면 여기서도 뺀다.
+    holding: leadersOpen ? h : { ...h, tags: undefined },
     weightPct: weights.get(h.id),
     reportHref: publicReportHref(h, reportIndex),
     blogHref:
@@ -207,7 +217,7 @@ export default async function PortfolioPage() {
                 label={`${b.name} 버킷`}
                 value={`${targetPct(b.key)}%`}
                 tone={i === 0 ? "up" : "gold"}
-                sub={bucketNames(published, b.key)}
+                sub={open ? bucketNames(published, b.key) : `${published.filter((h) => h.functionType === b.key).length}종목`}
               />
             ))}
             <StatTile
@@ -251,14 +261,15 @@ export default async function PortfolioPage() {
         )}
 
         {/* ⚠ 현재가는 손으로 적는 값이다. 기준일을 밝히지 않으면 자동 시세로 읽힌다. */}
-        {published.length > 0 && (
+        {open && published.length > 0 && (
           <p className="rounded-xl border border-border bg-card px-4 py-3 text-[12px] leading-relaxed text-gray-400">
             {prices.note}
           </p>
         )}
 
         {/* 기능별 종목 */}
-        {buckets.map((b) => {
+        {!open && <MemberGate area="portfolio" next="/portfolio" />}
+        {open && buckets.map((b) => {
           const items = published.filter((h) => h.functionType === b.key);
           if (!items.length) return null;
           return (
@@ -278,7 +289,7 @@ export default async function PortfolioPage() {
               />
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {items.map((h) => (
-                  <HoldingCard key={h.id} holding={h} {...cardProps(h)} />
+                  <HoldingCard key={h.id} {...cardProps(h)} />
                 ))}
               </div>
             </section>
@@ -287,7 +298,7 @@ export default async function PortfolioPage() {
 
         {/* ⚠ 어느 버킷에도 속하지 않는 종목. 위 목록에서 빠지므로 여기 모아 둔다 —
             조용히 사라지면 공개 종목 수와 화면이 어긋난다. */}
-        {orphans.length > 0 && (
+        {open && orphans.length > 0 && (
           <section>
             <SectionHeader
               title="분류 미지정"
@@ -295,7 +306,7 @@ export default async function PortfolioPage() {
             />
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {orphans.map((h) => (
-                <HoldingCard key={h.id} holding={h} {...cardProps(h)} />
+                <HoldingCard key={h.id} {...cardProps(h)} />
               ))}
             </div>
           </section>
@@ -319,7 +330,7 @@ export default async function PortfolioPage() {
               </Link>
             }
           />
-          <JournalTimeline entries={recentJournal} />
+          <JournalTimeline entries={recentJournal} brief={!journalOpen} />
         </section>
 
         <p className="text-[11px] text-gray-600 leading-relaxed">

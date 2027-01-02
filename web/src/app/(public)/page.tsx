@@ -38,6 +38,7 @@ import { BlogShowcase } from "@/features/blog/ui/BlogShowcase";
 import { popularEntries, visibleEntries } from "@/lib/blog/tistory";
 import { summarizePerformance } from "@/lib/performance";
 import { getSiteBasics } from "@/lib/site-settings";
+import { viewerCanSee } from "@/features/members/access";
 import { loadPublishedJournal, loadSnapshots } from "@/features/journal/repository";
 import { loadBuckets } from "@/features/portfolio/buckets-repo";
 import { loadMacroOverview } from "@/features/macro/service";
@@ -153,7 +154,7 @@ export default async function HomePage() {
     }),
   );
   // Global Capital Regime 줄 — ⚠ 2026-09-25부터 GCRM v2(운영자 결정). 조류 카드(v1)와 따로 읽는다.
-  const gcrm = await gcrmHomeSnapshots();
+  const [gcrm, journalOpen] = await Promise.all([gcrmHomeSnapshots(), viewerCanSee("journal")]);
   // 조류 해설(2026-11-14) — 승인된 것 · 최신 계산과 같은 기준일만. 못 읽으면 undefined(블록만 빠진다)
   const commentary = await loadPublicCommentary();
 
@@ -250,7 +251,7 @@ export default async function HomePage() {
     /* ⚠ 계좌는 콘텐츠를 읽은 **뒤에** 온다 — 입구가 아니라 증거다(2026-08-30, Step 2). */
     accountStrip: <AccountStrip perf={perf} buckets={buckets} dataMode={basics.dataMode} />,
     journalAndReports: (
-      <JournalAndReports entries={allJournal.slice(0, 3)} reports={featuredReports} />
+      <JournalAndReports entries={allJournal.slice(0, 3)} reports={featuredReports} brief={!journalOpen} />
     ),
     principles: <PrinciplesGrid />,
   };

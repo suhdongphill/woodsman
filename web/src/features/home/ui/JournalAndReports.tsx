@@ -16,9 +16,12 @@ import type { JournalEntry } from "@/lib/types";
 export function JournalAndReports({
   entries,
   reports,
+  brief = false,
 }: {
   entries: JournalEntry[];
   reports: ReportSummary[];
+  /** 투자일지 상세가 회원 전용인가 */
+  brief?: boolean;
 }) {
   return (
     <section className="mx-auto max-w-6xl px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-8">
@@ -35,7 +38,7 @@ export function JournalAndReports({
             </Link>
           }
         />
-        <JournalTimeline entries={entries} />
+        <JournalTimeline entries={entries} brief={brief} />
       </div>
 
       {reports.length > 0 && (

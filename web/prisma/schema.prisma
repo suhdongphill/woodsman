@@ -31,6 +31,8 @@ model User {
   passwordHash String?
   /// ADMIN | USER
   role         String  @default("USER")
+  /// BASIC(일반회원) | FULL(정회원) — 운영자가 정한다
+  tier         String  @default("BASIC")
   /// 로그인 코드를 받을 메일. null이면 2단계 인증이 꺼진 것이다.
   twoFactorEmail String?
   /// 비밀번호 변경·2단계 인증 켜기 때 1 오른다. 토큰의 값과 다르면 그 로그인은 무효다.
@@ -353,6 +355,10 @@ model SiteConfig {
   signupEnabled    Boolean @default(false)
   /// 게시판·커뮤니티 노출 여부. 기본 false.
   communityEnabled Boolean @default(false)
+  /// 상세를 누구에게 보이나: PUBLIC | BASIC | FULL — lib/member-tier.ts
+  accessPortfolio  String  @default("PUBLIC")
+  accessJournal    String  @default("PUBLIC")
+  accessLeaders    String  @default("PUBLIC")
 
   commentsGloballyEnabled Boolean @default(true)
   requireLoginToComment   Boolean @default(true)
