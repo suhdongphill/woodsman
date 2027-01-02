@@ -158,8 +158,12 @@ export function mspdShares(rows: MspdRow[]): MspdShares {
  * - 필드 이름만 다르고 뜻은 같다 → Fiscal Data 행 모양(`AuctionRow`)으로 옮겨 **같은 판정 함수**(`nominalTenYearAuctions`)에 넣는다.
  */
 export type TreasuryDirectSecurity = {
-  /** `2026-09-09T00:00:00` */
-  auctionDate: string;
+  /** `2026-09-09T00:00:00`. ⚠ 2027-01-02에 보니 이 칸이 응답에서 사라졌다 — 없으면 아래 마감일을 쓴다. */
+  auctionDate?: string;
+  /** 경쟁입찰 마감일 = 입찰일. 2026년 5~10월 명목 10년물 6건이 저장된 입찰일과 모두 같았다. */
+  competitiveAuctionCloseDate?: string;
+  /** `"Note"` | `"TIPS"` … */
+  type?: string;
   securityType: string;
   securityTerm: string;
   originalSecurityTerm?: string;
@@ -172,17 +176,39 @@ export type TreasuryDirectSecurity = {
 
 /** TreasuryDirect 한 행 → Fiscal Data 행 모양. ⚠ 값은 문자열 그대로 옮긴다 — `"null"`·빈 값 판정은 `fiscalNumber`가 한다. */
 export function treasuryDirectToAuctionRow(s: TreasuryDirectSecurity): AuctionRow {
+  const date = (s.auctionDate ?? s.competitiveAuctionCloseDate ?? "").slice(0, 10);
+  // ⚠ 날짜를 모르는 입찰을 "undefined" 같은 날로 저장하지 않는다 — 칸 이름이 또 바뀌면 여기서 드러난다.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("TreasuryDirect 입찰에 입찰일이 없습니다 — 응답 모양이 바뀌었습니다");
   return {
-    auction_date: String(s.auctionDate).slice(0, 10),
+    auction_date: date,
     security_type: s.securityType,
     security_term: s.securityTerm,
     original_security_term: s.originalSecurityTerm,
-    inflation_index_security: s.tips,
+    // `tips` 칸이 비어 오는 응답이 있어(2027-01-02) 종류 칸도 본다.
+    inflation_index_security: s.type === "TIPS" ? "Yes" : s.tips,
     floating_rate: s.floatingRate,
     bid_to_cover_ratio: s.bidToCoverRatio,
     high_yield: s.highYield,
   };
 }
 
-/** `auctioned` 경로가 한 번에 주는 최대 행 수 — 이만큼 왔으면 더 오래된 입찰이 잘렸다 */
-export const TREASURY_DIRECT_MAX_ROWS = 250;
+/**
+ * 명목 10년물은 매달 입찰한다(새로 발행 2·5·8·11월, 나머지 달은 재발행). 다음 입찰까지 길어야 5주 남짓이라
+ * 이보다 오래 새 입찰이 없으면 시장이 아니라 **출처가 멈춘 것**이다.
+ */
+export const AUCTION_STALE_DAYS = 45;
+
+/**
+ * 긴 이력(Fiscal Data)에 최신 입찰(TreasuryDirect)을 잇는다. 같은 날은 이력 쪽 값을 쓴다.
+ * 계기: Fiscal Data가 2026-10-30부터 갱신되지 않았는데 옛 값이 오니 수집은 「성공」이었다.
+ */
+export function mergeAuctions(history: SeriesPoint[], recent: SeriesPoint[]): SeriesPoint[] {
+  const byDate = new Map(recent.map((p) => [p.date, p]));
+  for (const p of history) byDate.set(p.date, p);
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function auctionsAreStale(points: SeriesPoint[], now: Date): boolean {
+  const last = points.at(-1)?.date;
+  return !last || now.getTime() - Date.parse(`${last}T00:00:00Z`) > AUCTION_STALE_DAYS * 86_400_000;
+}

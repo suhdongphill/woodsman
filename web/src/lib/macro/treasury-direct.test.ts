@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  TREASURY_DIRECT_MAX_ROWS,
+  auctionsAreStale,
+  mergeAuctions,
   nominalTenYearAuctions,
   treasuryDirectToAuctionRow,
   type TreasuryDirectSecurity,
@@ -77,7 +78,37 @@ describe("TreasuryDirect → 입찰 행", () => {
     expect(series.pending).toBe(1);
   });
 
-  it("한 번에 250행까지 — 이만큼 오면 더 오래된 입찰이 잘린 것이다", () => {
-    expect(TREASURY_DIRECT_MAX_ROWS).toBe(250);
+  // 2027-01-02 실제 응답: `auctionDate`·`tips` 칸이 사라졌다
+  const NEW_SHAPE: TreasuryDirectSecurity = {
+    competitiveAuctionCloseDate: "2026-12-08T00:00:00",
+    type: "Note",
+    securityType: "Note",
+    securityTerm: "9-Year 11-Month",
+    originalSecurityTerm: "10-Year",
+    floatingRate: "No",
+    bidToCoverRatio: "2.64",
+    highYield: "4.977",
+  };
+
+  it("입찰일 칸이 없으면 경쟁입찰 마감일을 쓰고, 둘 다 없으면 던진다", () => {
+    expect(nominalTenYearAuctions([treasuryDirectToAuctionRow(NEW_SHAPE)]).bidToCover).toEqual([{ date: "2026-12-08", value: 2.64 }]);
+    expect(() => treasuryDirectToAuctionRow({ ...NEW_SHAPE, competitiveAuctionCloseDate: undefined })).toThrow("입찰일이 없습니다");
+  });
+
+  it("tips 칸이 없어도 종류가 TIPS면 뺀다", () => {
+    expect(nominalTenYearAuctions([treasuryDirectToAuctionRow({ ...NEW_SHAPE, type: "TIPS" })]).excluded).toBe(1);
+  });
+
+  it("긴 이력에 최신 입찰을 잇고, 같은 날은 이력 값을 쓴다", () => {
+    const history = [{ date: "2026-09-09", value: 2.71 }, { date: "2026-10-07", value: 2.77 }];
+    const recent = [{ date: "2026-10-07", value: 9 }, { date: "2026-12-08", value: 2.64 }];
+    expect(mergeAuctions(history, recent)).toEqual([...history, { date: "2026-12-08", value: 2.64 }]);
+  });
+
+  it("45일 넘게 새 입찰이 없으면 멈춘 것으로 본다", () => {
+    const now = new Date("2027-01-02T00:00:00Z");
+    expect(auctionsAreStale([{ date: "2026-10-07", value: 2.77 }], now)).toBe(true);
+    expect(auctionsAreStale([{ date: "2026-12-08", value: 2.64 }], now)).toBe(false);
+    expect(auctionsAreStale([], now)).toBe(true);
   });
 });
