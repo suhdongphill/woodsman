@@ -6,6 +6,8 @@ import {
   datasetJsonLd,
   definedTermSetJsonLd,
   faqJsonLd,
+  articleJsonLd,
+  profileJsonLd,
   websiteJsonLd,
 } from "./seo";
 
@@ -110,5 +112,27 @@ describe("사이트 자체(WebSite)", () => {
     expect(websiteJsonLd({ name: "a", description: "b", sameAs: [] }).publisher).not.toHaveProperty(
       "sameAs",
     );
+  });
+});
+
+describe("작성자 — 어느 화면에서 봐도 한 사람이다", () => {
+  const profile = profileJsonLd(["https://example.tistory.com"]).mainEntity;
+  const article = articleJsonLd({ headline: "글", url: "https://example.com/a", datePublished: "2027-01-02" });
+
+  it("소개·글·홈의 운영자가 같은 @id와 이름을 쓴다", () => {
+    const founder = websiteJsonLd({ name: "Woodsman", description: "d" }).publisher.founder;
+    for (const p of [article.author, founder]) {
+      expect(p["@id"]).toBe(profile["@id"]);
+      expect(p.name).toBe(profile.name);
+      expect(p.alternateName).toBe("Woodsman");
+    }
+  });
+
+  it("⚠ 화면에 없는 경력·자격을 구조화 데이터에만 적지 않는다", () => {
+    for (const key of ["jobTitle", "worksFor", "alumniOf", "hasCredential"]) expect(key in profile).toBe(false);
+  });
+
+  it("없는 날짜는 빈 값으로 넣지 않는다", () => {
+    expect("dateModified" in article).toBe(false);
   });
 });

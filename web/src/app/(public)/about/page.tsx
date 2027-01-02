@@ -3,6 +3,10 @@ import Link from "next/link";
 import { PolicyList, PolicyPage, PolicySection } from "@/components/layout/PolicyPage";
 import { RoadmapTimeline } from "@/features/site/ui/RoadmapTimeline";
 import { BETA_NOTICE, VISION, isBeta } from "@/lib/site-status";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { outboundHref } from "@/lib/outbound";
+import { profileJsonLd } from "@/lib/seo";
+import { OWNER_BYLINE, OWNER_PEN_NAME, OWNER_REAL_NAME } from "@/lib/site-owner";
 import { getSiteBasics, getSitePolicy } from "@/lib/site-settings";
 
 export const metadata: Metadata = {
@@ -13,14 +17,15 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const [{ contactEmail }, { signupEnabled }] = await Promise.all([getSiteBasics(), getSitePolicy()]);
+  const [{ contactEmail, tistoryBlogUrl }, { signupEnabled }] = await Promise.all([getSiteBasics(), getSitePolicy()]);
   return (
     <PolicyPage
       eyebrow="ABOUT"
       title="사이트 소개"
       description="무엇을 기록하는 곳이고, 어디로 가려는 곳인지."
-      effectiveDate="2026년 8월 2일"
+      effectiveDate="2027년 1월 2일"
     >
+      <JsonLd data={profileJsonLd([tistoryBlogUrl])} />
       {isBeta && (
         <div className="rounded-2xl border border-gold-600/30 bg-gold-500/[0.06] p-5">
           <span className="inline-flex items-center rounded-md border border-gold-600/40 bg-gold-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-gold-400">
@@ -32,6 +37,17 @@ export default async function AboutPage() {
           </p>
         </div>
       )}
+
+      <PolicySection title={`운영자 — ${OWNER_BYLINE}`}>
+        <p>
+          이 사이트는 <strong className="text-ink">{OWNER_REAL_NAME}</strong>이 혼자 만들고 운영합니다. 필명은{" "}
+          {OWNER_PEN_NAME}이며,{" "}
+          <a href={outboundHref("tistory")} target="_blank" rel="noopener" className="text-gold-400 hover:text-gold-500">
+            티스토리 블로그
+          </a>
+          에도 같은 필명으로 글을 씁니다.
+        </p>
+      </PolicySection>
 
       <PolicySection title={VISION.headline}>
         <p>{VISION.body}</p>
@@ -47,7 +63,7 @@ export default async function AboutPage() {
 
       <PolicySection title="한 사람의 포트폴리오를 비중으로 공개합니다">
         <p>
-          이 사이트는 운영자 Woodsman이 실제로 운용하는 포트폴리오의 구성과 비중을 공개하고, 그 판단을
+          이 사이트는 운영자가 실제로 운용하는 포트폴리오의 구성과 비중을 공개하고, 그 판단을
           기록하는 블로그입니다. 금액은 공개하지 않습니다. 종목 추천을 하는 곳이 아니라,{" "}
           <strong className="text-ink">원칙대로 한 투자가 실제로 어떤 결과를 내는지</strong>를
           긴 시간에 걸쳐 확인하는 곳입니다.

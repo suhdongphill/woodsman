@@ -9,6 +9,7 @@
  * ⚠ 여기 담는 내용은 **화면에 실제로 있는 것**과 같아야 한다. 화면에 없는 값을 구조화
  *    데이터에만 넣는 것은 스팸으로 취급돼 색인에서 불이익을 받는다.
  */
+import { OWNER_PATH, OWNER_PEN_NAME, OWNER_REAL_NAME } from "./site-owner";
 import { absoluteUrl } from "./site-url";
 
 /** 데이터 이용 조건 화면 — Dataset의 `license`가 가리킨다. */
@@ -126,7 +127,7 @@ export function faqJsonLd(items: { question: string; answer: string }[]) {
  * ⚠ **없는 기능을 적지 않는다.** 사이트 검색 화면이 없으므로 `potentialAction`
  *    (SearchAction)을 넣지 않는다 — 화면에 없는 것을 구조화 데이터에만 넣으면
  *    스팸으로 취급된다(이 파일 맨 위의 규칙).
- * ⚠ **필명으로 적는다.** 공개 화면의 주체는 Woodsman이다(실명은 `/privacy` 한 곳뿐).
+ * 발행 주체는 Woodsman(사이트 이름), 만든 사람(founder)은 운영자 실명이다(2027-01-02).
  * ⚠ 지표 개수 같은 **숫자를 적지 않는다.** 정적 문자열이라 늘면 조용히 거짓이 된다
  *    (수를 세어 말하는 자리는 `lib/llms-txt.ts`뿐이고, 거기서는 실제로 센다).
  */
@@ -135,6 +136,7 @@ export function websiteJsonLd(input: { name: string; description: string; sameAs
     "@type": "Organization",
     name: input.name,
     url: absoluteUrl("/"),
+    founder: ownerJsonLd(),
     ...(input.sameAs?.length ? { sameAs: input.sameAs } : {}),
   };
 
@@ -147,5 +149,52 @@ export function websiteJsonLd(input: { name: string; description: string; sameAs
     inLanguage: "ko-KR",
     isAccessibleForFree: true,
     publisher,
+  };
+}
+
+/**
+ * 운영자 = Person. `@id`가 같으면 검색·AI가 어느 화면에서 보든 한 사람으로 잇는다.
+ * ⚠ 경력·자격은 `/about` 화면에 적힌 것만 넣는다. 화면에 없는 이력을 여기에만 적지 않는다.
+ */
+export function ownerJsonLd(sameAs: string[] = []) {
+  return {
+    "@type": "Person",
+    "@id": `${absoluteUrl(OWNER_PATH)}#owner`,
+    name: OWNER_REAL_NAME,
+    alternateName: OWNER_PEN_NAME,
+    url: absoluteUrl(OWNER_PATH),
+    ...(sameAs.length ? { sameAs } : {}),
+  };
+}
+
+/** 소개 화면 = ProfilePage. 「이 사람이 누구인가」의 정본이다. */
+export function profileJsonLd(sameAs: string[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url: absoluteUrl(OWNER_PATH),
+    mainEntity: ownerJsonLd(sameAs),
+  };
+}
+
+/** 글 한 편 = Article. 누가 언제 썼는지 밝힌다. `url`은 정본 주소(티스토리 글이면 원문)다. */
+export function articleJsonLd(input: {
+  headline: string;
+  description?: string;
+  url: string;
+  datePublished?: string;
+  dateModified?: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: input.headline,
+    ...(input.description ? { description: input.description } : {}),
+    mainEntityOfPage: input.url,
+    ...(input.datePublished ? { datePublished: input.datePublished } : {}),
+    ...(input.dateModified ? { dateModified: input.dateModified } : {}),
+    inLanguage: "ko-KR",
+    author: ownerJsonLd(),
+    publisher: { "@type": "Organization", name: OWNER_PEN_NAME, url: absoluteUrl("/") },
   };
 }

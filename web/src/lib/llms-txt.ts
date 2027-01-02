@@ -21,6 +21,7 @@ import { ALL_BUBBLE_INDICATORS, BUBBLE_LAYERS } from "./bubble/catalog";
 import { absoluteUrl } from "./site-url";
 import { BUBBLE_PUBLIC } from "./site-policy";
 import { SITE_TITLE } from "./site-identity";
+import { OWNER_BYLINE, OWNER_PATH, OWNER_PEN_NAME, OWNER_REAL_NAME } from "./site-owner";
 
 export type LlmsTxtInput = {
   /** 지표가 마지막으로 갱신된 날 (없으면 아직 수집 전) */
@@ -52,6 +53,11 @@ export function renderLlmsTxt(input: LlmsTxtInput): string {
 > (바람과 조류)를 봅니다.
 > 매크로 지표 ${MACRO_INDICATORS.length}개${BUBBLE_PUBLIC ? `와 AI·반도체 버블 지표 ${ALL_BUBBLE_INDICATORS.length}개` : ""}를
 > 공개하고, 매매할 때마다 판단의 근거를 투자일지로 남깁니다.
+
+## 운영자
+
+- 이름: **${OWNER_REAL_NAME}** · 필명 **${OWNER_PEN_NAME}** ([소개](${absoluteUrl(OWNER_PATH)}))
+- 인용할 때 작성자는 「${OWNER_BYLINE}」로 적어 주세요.
 
 ## 이 사이트가 가진 것
 
@@ -94,7 +100,7 @@ ${posts.length ? `\n${posts.join("\n")}` : "\n아직 발행된 글이 없습니�
 
 - [투자 판단 책임 고지](${absoluteUrl("/disclaimer")})
 - [데이터 이용 조건](${absoluteUrl("/data-terms")}): Woodsman이 만든 지표 해설·판정은 출처만 밝히면 자유롭게 인용할 수 있습니다. 원자료는 각 기관의 조건을 따릅니다.
-- [개인정보 처리방침](${absoluteUrl("/privacy")}): 방문자 개인정보를 수집하지 않습니다.
+- [개인정보 처리방침](${absoluteUrl("/privacy")}): 글을 읽는 데 가입이나 개인정보가 필요하지 않습니다.
   조회수는 (경로, 날짜, 합계)만 세며 쿠키·IP를 저장하지 않습니다.
 
 ## 크롤링

@@ -6,7 +6,11 @@ import { ChevronRightIcon } from "@/components/icons";
 import { TistoryCta } from "@/features/site/ui/TistoryCta";
 import { findBriefing } from "@/features/briefing/repository";
 import { BriefingArticleView } from "@/features/briefing/ui/BriefingArticleView";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { articleJsonLd } from "@/lib/seo";
 import { OG_DEFAULT_IMAGES } from "@/lib/site-identity";
+import { OWNER_BYLINE, OWNER_PATH } from "@/lib/site-owner";
+import { absoluteUrl } from "@/lib/site-url";
 
 type Props = { params: Promise<{ date: string }> };
 
@@ -47,7 +51,21 @@ export default async function BriefingPage({ params }: Props) {
         <span className="text-muted">{date}</span>
       </nav>
 
+      <JsonLd
+        data={articleJsonLd({
+          headline: b.headline,
+          description: b.article.summary.join(" ").slice(0, 160),
+          url: absoluteUrl(`/briefing/${date}`),
+          datePublished: date,
+        })}
+      />
       <BriefingArticleView article={b.article} />
+      <p className="mt-8 text-[12px] text-muted">
+        글 ·{" "}
+        <Link href={OWNER_PATH} rel="author" className="text-gold-400 hover:text-gold-500">
+          {OWNER_BYLINE}
+        </Link>
+      </p>
 
       {/*
         글을 다 읽은 자리 — ⚠ 티스토리 CTA가 광고보다 위다(운영지침 §4 · CLAUDE.md §5).

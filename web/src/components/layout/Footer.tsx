@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/brand/Logo";
 import { ExternalIcon } from "@/components/icons";
 import { outboundHref } from "@/lib/outbound";
+import { OWNER_BYLINE, OWNER_PATH } from "@/lib/site-owner";
 import { getSiteBasics } from "@/lib/site-settings";
 
 /** ⚠ 상단 메뉴와 **같은 순서**를 쓴다(2026-08-30). 두 곳이 다르면 우선순위가 흔들린다. */
@@ -94,7 +95,11 @@ export async function Footer({ showCommunity = false }: { showCommunity?: boolea
         <div className="mt-8 pt-6 border-t border-border/70 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
           <p className="text-[11px] text-gray-600">© 2026 Woodsman. All rights reserved.</p>
           <p className="text-[11px] text-gray-600">
-            운영 · Woodsman · {contactEmail} ·{" "}
+            운영 ·{" "}
+            <Link href={OWNER_PATH} className="hover:text-gold-400">
+              {OWNER_BYLINE}
+            </Link>{" "}
+            · {contactEmail} ·{" "}
             <a
               href={outboundHref("tistory")}
               target="_blank"

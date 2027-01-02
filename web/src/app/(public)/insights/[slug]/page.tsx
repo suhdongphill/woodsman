@@ -15,6 +15,10 @@ import { findPublishedName } from "@/features/reports/repository";
 import { findPostBySlug, loadPublishedPosts } from "@/features/posts/repository";
 import { loadVisibleComments } from "@/features/comments/repository";
 import { getSiteFlags, getSitePolicy } from "@/lib/site-settings";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { articleJsonLd } from "@/lib/seo";
+import { OWNER_BYLINE, OWNER_PATH } from "@/lib/site-owner";
+import { absoluteUrl } from "@/lib/site-url";
 import { currentUser } from "@/lib/session";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -84,6 +88,14 @@ export default async function InsightDetailPage({ params }: Props) {
 
   return (
     <article className="mx-auto max-w-3xl px-4 sm:px-6 py-10">
+      <JsonLd
+        data={articleJsonLd({
+          headline: post.title,
+          description: post.excerpt ?? undefined,
+          url: isFromTistory && post.externalUrl ? post.externalUrl : absoluteUrl(`/insights/${post.slug}`),
+          datePublished: post.publishedAt ?? undefined,
+        })}
+      />
       {/* 브레드크럼 */}
       <nav className="flex items-center gap-1 text-[11px] text-gray-600 mb-6">
         <Link href="/insights" className="hover:text-gold-400 transition-colors">
@@ -112,7 +124,9 @@ export default async function InsightDetailPage({ params }: Props) {
           <EyeIcon size={12} />
           {post.viewCount.toLocaleString("ko-KR")}
         </span>
-        <span className="text-gold-500">Woodsman</span>
+        <Link href={OWNER_PATH} rel="author" className="text-gold-500 hover:text-gold-400">
+          {OWNER_BYLINE}
+        </Link>
       </div>
 
       {/* 연결된 종목 */}
